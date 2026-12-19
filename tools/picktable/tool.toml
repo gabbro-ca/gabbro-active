@@ -1,0 +1,125 @@
+# the picktable tool: first breaks joined to the source and receiver positions, as a table of picks.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, December 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "picktable"
+summary = "First breaks joined to the source and receiver positions, as a table of picks."
+
+usage = [
+    "{gb}picktable xs=... xr=... [dist=...] [dmin=0 dmax=...] [none=refuse] picks.rsf table.rsf",
+    "{gb}picktable xs=src.rsf xr=rec.rsf dmin=150 fb.rsf head.rsf",
+]
+
+description = """
+The first breaks of fbpick, a time per trace on row 1 of axis 1
+(zero where no pick is kept), joined to where each trace's source
+and receiver are along the line, as the table of picks the
+refraction tools read (docs/specs/refraction-statics-v1.md sect. 1
+and 2): a row per pick of n1 = 4, the source's position xs, the
+receiver's xr, the distance between them and the time, metres and
+seconds.
+
+xs= gives one position per gather (each index beyond axis 2) or one
+per trace; xr= one per trace, or one per trace of a gather when the
+spread is the same in every gather; dist= one distance per trace,
+else |xr - xs|. A trace is kept when its time is finite and above
+zero, its positions and distance finite, and dmin= <= distance <=
+dmax=: near offsets for the direct wave, beyond the crossover for the
+head wave. Rows keep the input's trace order. One line on stderr
+counts the picks kept, those with no pick and those outside the
+distances.
+
+With no pick kept the call is refused, or with none=empty a table of
+no rows is written, so a flow over many gathers goes on. Picks of
+type double give a double table, float a float one;
+picktable_columns names the rows.
+"""
+
+[[input]]
+name   = "picks.rsf"
+count  = "one"
+format = "float or double, the time on row 1 of axis 1"
+doc    = "the first breaks of fbpick, a trace per index of axis 2, gathers beyond; stdin when no file is named"
+
+[[input]]
+name   = "xs=src.rsf"
+count  = "one"
+format = "float or double, one value per gather or per trace"
+doc    = "each source's position along the line, metres"
+
+[[input]]
+name   = "xr=rec.rsf"
+count  = "one"
+format = "float or double, one value per trace or per trace of a gather"
+doc    = "each receiver's position along the line, metres"
+
+[[input]]
+name   = "dist=d.rsf"
+count  = "one or none"
+format = "float or double, one value per trace"
+doc    = "each trace's source-receiver distance, metres, in place of |xr - xs|"
+
+[[example]]
+title   = "Two gathers of three traces, the middle trace of the second with no pick"
+cmd     = '''
+{gb}math n1=3 n2=3 n3=2 d2=1 d3=1 \
+    result="0.1*(1+x2)*(1-x3*(1-abs(x2-1)))" > fb.rsf
+{gb}math n1=2 d1=1 result="100*x1" > xs.rsf
+{gb}math n1=3 d1=1 result="10*x1" > xr.rsf
+{gb}picktable xs=xs.rsf xr=xr.rsf fb.rsf t.rsf 2>/dev/null
+{gb}window n1=1 f1=3 t.rsf | {gb}disfil'''
+expect  = "0:           0.1          0.2          0.3          0.1          0.3"
+
+[[example]]
+title   = "A position for every gather, or for every trace: any other count is refused"
+cmd     = '''
+{gb}spike n1=3 n2=4 n3=2 > fb.rsf
+{gb}math n1=3 result=x1 > xs.rsf
+{gb}math n1=4 result=x1 > xr.rsf
+{gb}picktable xs=xs.rsf xr=xr.rsf fb.rsf t.rsf'''
+expect  = "picktable: xs= holds 3 values; it takes one per gather (2) or one per trace (8) (docs/specs/refraction-statics-v1.md sect. 2)"
+refuses = true
+
+[[param]]
+name = "xs"
+type = "string"
+file = "in"
+doc  = "the sources' positions along the line, metres, one per gather or per trace; must be given"
+
+[[param]]
+name = "xr"
+type = "string"
+file = "in"
+doc  = "the receivers' positions along the line, metres, one per trace or per trace of a gather; must be given"
+
+[[param]]
+name = "dist"
+type = "string"
+file = "in"
+doc  = "each trace's source-receiver distance, metres; not given: |xr - xs|"
+
+[[param]]
+name    = "dmin"
+type    = "float"
+default = "0"
+doc     = "the least distance kept, metres"
+
+[[param]]
+name    = "dmax"
+type    = "float"
+default = "no limit"
+doc     = "the greatest distance kept, metres"
+
+[[param]]
+name    = "none"
+type    = "enum"
+choices = ["refuse", "empty"]
+default = "refuse"
+doc     = "with no pick kept: refuse the call, or write a table of no rows"

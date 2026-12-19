@@ -1,0 +1,18 @@
+# Tools
+
+Updated 2026-12-19 16:36 MST
+
+One directory per tool, each with a `tool.toml`, the same registry
+pattern as the core: the toml is the single source of truth and the
+core's `scripts/codegen.py` generates the rest (`make gen` writes it,
+`make check` holds the committed files to it). Each tool has a
+generated manual under [`docs/tools/`](../docs/tools/index.md) and a
+section of [`docs/specs/refraction-statics-v1.md`](../docs/specs/refraction-statics-v1.md).
+
+| tool | what it does | spec | what the tests hold it to |
+|---|---|---|---|
+| `picktable` | the first breaks of `fbpick` joined to the sources' and receivers' positions along the line, as the table of picks the refraction tools read | sect. 2 | K1 to K3: the selection against numpy, a table of no rows, the refusals |
+
+Building them needs a core checkout at the pin (`README.md`,
+Building). Every `tool.toml` example runs in ci and prints what it
+says it prints (`make examples`).

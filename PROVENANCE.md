@@ -1,6 +1,6 @@
 # Provenance log, gabbro-active
 
-Updated 2026-12-19 08:40 MST
+Updated 2026-12-19 16:36 MST
 
 Running record of every external source consulted, per module, for
 this repository. Updated in the same PR as the code that consulted
@@ -19,9 +19,19 @@ Format per entry, the core's:
 ```
 
 The log starts 2026-12-19, the day the repository was scaffolded
-(the core's ADR 0080). No source has been consulted for code here
-yet.
+(the core's ADR 0080).
 
 ---
 
-No entries.
+No entries: no external source has been consulted for the code here.
+
+## The tools, by their headers
+
+Added 2026-12-19 16:36 MST, after the core's list of the same name (the core's
+`PROVENANCE.md`). Each line quotes the tool's own header, its
+`Provenance:` claim and any `Algorithm:` line word for word, and names
+the references its tool.toml cites by first author and year. The
+core's `scripts/check_citations.py --root .` holds header, tool.toml
+and this list to each other in ci.
+
+- `tools/picktable/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
