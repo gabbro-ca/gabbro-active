@@ -1,0 +1,41 @@
+# gabbro-active packaging.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, December 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+## the core dependency is a git pin at the sha meta/CORE_PIN names
+## beside its tag (ADR 0014; the sha, since a tag can move and a sha
+## cannot); it becomes a released wheel the day the core first
+## publishes. hatchling refuses a direct-url dependency unless told
+## to allow it, which [tool.hatch.metadata] does. the package is a
+## stub, the version and nothing else, until the first tool lands.
+
+[build-system]
+requires      = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name            = "gabbro-active"
+version         = "0.0.0"
+description     = "Active-source processing for gabbro: the near surface and refraction statics (a stub python package; nothing built yet)"
+readme          = "README.md"
+license         = "Apache-2.0"
+requires-python = ">=3.11"
+dependencies    = [
+    "gabbro @ git+https://github.com/gabbro-ca/gabbro.git@f0b2beb604e30000bf4def3f131a99afd178e629",
+]
+
+[project.urls]
+Homepage = "https://github.com/gabbro-ca/gabbro-active"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["python/gabbro_active"]
