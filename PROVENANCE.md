@@ -1,6 +1,6 @@
 # Provenance log, gabbro-active
 
-Updated 2026-12-19 16:49 MST
+Updated 2026-12-19 17:17 MST
 
 Running record of every external source consulted, per module, for
 this repository. Updated in the same PR as the code that consulted
@@ -22,6 +22,17 @@ The log starts 2026-12-19, the day the repository was scaffolded
 (the core's ADR 0080).
 
 ---
+
+### tools/directvel/, docs/specs/refraction-statics-v1.md sect. 3
+- source:      Huber, P. J., 1964, Robust estimation of a location
+               parameter: Annals of Mathematical Statistics, 35, 73-101
+- consulted:   2026-12-19
+- by:          Aaron Girard
+- what:        the weights of the reweighted least squares, 1 within
+               the width and the width over the residual beyond, which
+               the core's delaytime applies as their square roots to
+               the rows
+- copied?:     no
 
 ### python/gabbro_active/delaytime.py, tools/delaytime/ (moved from the core, 2026-12-19)
 - source:      Hagedoorn, J. G., 1959, The plus-minus method of
@@ -52,3 +63,4 @@ and this list to each other in ci.
 
 - `tools/picktable/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
 - `tools/delaytime/`: its header reads `Provenance: original work`; its tool.toml cites Hagedoorn (1959); Palmer (1986); Lawton (1989); Huber (1964).
+- `tools/directvel/`: its header reads `Provenance: original work` and `Algorithm: Huber (1964), Annals of Mathematical Statistics 35:73-101, the weights of the reweighted least squares.`; its tool.toml cites Huber (1964).

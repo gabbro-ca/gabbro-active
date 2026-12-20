@@ -1,0 +1,97 @@
+# the directvel tool: the direct wave's velocity per source and along the line, from near-offset first breaks.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, December 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "directvel"
+summary = "The direct wave's velocity per source and along the line, from near-offset first breaks."
+
+usage = [
+    "{gb}directvel [niter=6 huber=0.004] [nmin=3] [nmed=1] near.rsf v1.rsf",
+    "{gb}directvel nmed=5 near.rsf v1.rsf",
+]
+
+description = """
+The velocity of the weathered layer, V1, from the direct wave
+(docs/specs/refraction-statics-v1.md sect. 3). The input is a table
+of picks inside the crossover distance, a row per pick of n1 = 4 (xs,
+xr, the distance, the time) or 3 (the distance |xr - xs|), as
+picktable makes it with dmax=.
+
+The picks of one value of xs are one source's. Each source with
+nmin= picks or more is fitted with t = t0 + d / V1, d the distance,
+by least squares niter= times, each pass reweighting the picks by
+Huber's weights of width huber= seconds (1 within it, sqrt(huber /
+|r|) beyond), as delaytime does, so a stray pick does not pull the
+line. Along the line, each source's V1 is then the median of the
+nmed= sources about it in the order of xs (odd; 1 for none), the
+window shrinking evenly at the ends. A source with fewer picks, its
+picks at one distance, or a slope not above zero is left out and
+counted.
+
+The output is a row per source in the order of xs, n1 = 5: xs, V1
+after the median (m/s), t0 (s), the picks fitted, and their rms
+residual (s); directvel_columns names them. A double table gives a
+double output, a float one float. One line on stderr gives the
+sources, those left out and the range of V1.
+"""
+
+references = [
+    "Huber, P. J., 1964, Robust estimation of a location parameter: Annals of Mathematical Statistics, 35, 73-101, doi:10.1214/aoms/1177703732.",
+]
+
+[[input]]
+name   = "near.rsf"
+count  = "one"
+format = "float or double, n1 = 4 or 3"
+doc    = "the near-offset picks: xs, xr, the distance and the time, or xs, xr and the time, one per index of axis 2; stdin when no file is named"
+
+[[example]]
+title   = "Two sources, the direct wave at 500 and at 800 m/s"
+cmd     = '''
+{gb}math n1=1 n2=8 d2=1 result="1000*floor(x2/4)" > xs.rsf
+{gb}math n1=1 n2=8 d2=1 result="10+10*(x2-4*floor(x2/4))" > d.rsf
+{gb}math xs=xs.rsf d=d.rsf result="xs+d" < xs.rsf > xr.rsf
+{gb}math xs=xs.rsf d=d.rsf result="d/(500+0.3*xs)" < xs.rsf > t.rsf
+{gb}cat axis=1 xs.rsf xr.rsf d.rsf t.rsf > near.rsf
+{gb}directvel near.rsf v1.rsf 2>/dev/null
+{gb}window f1=1 n1=1 v1.rsf | {gb}disfil'''
+expect  = "0:           500          800"
+
+[[example]]
+title   = "A source needs nmin= picks"
+cmd     = '''
+{gb}math n1=4 n2=2 result="1+x1" > near.rsf
+{gb}directvel near.rsf v1.rsf'''
+expect  = "directvel: no source fitted of 1: 1 with fewer than nmin=3 picks, 0 with its picks at one distance or a slope not above zero (docs/specs/refraction-statics-v1.md sect. 3)"
+refuses = true
+
+[[param]]
+name    = "niter"
+type    = "int"
+default = "6"
+doc     = "the passes of the Huber reweighting"
+
+[[param]]
+name    = "huber"
+type    = "float"
+default = "0.004"
+doc     = "the width of Huber's weights, seconds"
+
+[[param]]
+name    = "nmin"
+type    = "int"
+default = "3"
+doc     = "the fewest picks a source is fitted with"
+
+[[param]]
+name    = "nmed"
+type    = "int"
+default = "1"
+doc     = "the sources of the running median of V1 along the line, odd; 1 for none"

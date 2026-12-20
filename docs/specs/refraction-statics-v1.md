@@ -1,6 +1,6 @@
 # Refraction statics, v1
 
-Updated 2026-12-19 16:31 MST
+Updated 2026-12-19 16:37 MST
 
 The steps of a 2-D land line from first breaks to statics applied
 (the core's issue #520 and ADR 0080). The core picks the first
@@ -55,3 +55,46 @@ numpy statement of the same selection: the same rows in the same
 order, exact for double and to float's rounding of the inputs for
 float. A table of no rows under none=empty, and each refusal by its
 line, before the output exists.
+
+## 3. directvel: the direct wave's velocity
+
+The velocity of the weathered layer, V1, from the direct wave at near
+offsets: a pick table (sect. 1) of the picks inside the crossover
+distance, which `picktable` makes with dmax=.
+
+- The picks are grouped by source, the picks of one source being
+  those of one value of xs, and each source with nmin= picks or more
+  is fitted with t = t0 + d / V1, d the distance: by least squares
+  niter= times, each pass reweighting the picks by Huber's weights of
+  width huber= seconds (1 within it, sqrt(huber / |r|) beyond), as
+  `delaytime` reweights, so a stray pick does not pull the line
+  (Huber, 1964). t0 takes the source's delay and any bias of the
+  picks; V1 is the slope's inverse.
+- Along the line, V1 of the sources in the order of xs is the median
+  of the nmed= about each (nmed= odd, 1 for none), the window
+  shrinking evenly at the ends so it stays centred, so one source of
+  few or stray picks does not set V1 under its neighbours.
+- A pick with no time or no distance above zero is left out, as
+  `delaytime` leaves it out; a source with fewer than nmin= picks,
+  all its picks at one distance, or a slope not above zero is left
+  out. Each is counted.
+- The output is a row per source in the order of xs, n1 = 5 (xs, V1
+  after the median [m/s], t0 [s], the picks, their rms residual [s]),
+  `directvel_columns="xs,v1,t0,n,rms"`, double for a double table
+  and float otherwise; one line on stderr gives the sources, those
+  left out and V1's range. The statics (sect. 5) take V1 along the
+  line from it.
+- Refused: a table of n1 other than 4 or 3, niter= below 1, huber= not
+  above zero, nmed= not odd and positive, nmin= below 2, and no source
+  fitted.
+
+**Reference case and tolerance.** Sources along a line with V1
+varying from 500 to 900 m/s and t0 of a few milliseconds, picks with
+1 ms of noise and a tenth of them stray by 30 to 80 ms: the fit
+against a numpy statement of the same reweighted least squares to
+1e-9 relative; V1 within 3 percent at every source of the unweighted
+fit to its picks before any was made stray, where the unweighted fit
+of the stray picks misses by ten times more (Huber's weights bound a
+stray pick's pull without removing it: what is left is about the
+stray share times huber=); the running median against numpy exactly;
+and the sources left out and each refusal by its line.

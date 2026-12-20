@@ -121,6 +121,62 @@ static const char *const refs_delaytime[] = {
     "Huber, P. J., 1964, Robust estimation of a location parameter: Annals of Mathematical Statistics, 35, 73-101, doi:10.1214/aoms/1177703732.",
 };
 
+static const gb_param params_directvel[] = {
+    { "niter", "int",   "6",
+      "the passes of the Huber reweighting", NULL, NULL },
+    { "huber", "float", "0.004",
+      "the width of Huber's weights, seconds", NULL, NULL },
+    { "nmin",  "int",   "3",
+      "the fewest picks a source is fitted with", NULL, NULL },
+    { "nmed",  "int",   "1",
+      "the sources of the running median of V1 along the line, odd; "
+      "1 for none", NULL, NULL },
+};
+static const char desc_directvel[] =
+    "The velocity of the weathered layer, V1, from the direct wave\n"
+    "(docs/specs/refraction-statics-v1.md sect. 3). The input is a table\n"
+    "of picks inside the crossover distance, a row per pick of n1 = 4 (xs,\n"
+    "xr, the distance, the time) or 3 (the distance |xr - xs|), as\n"
+    "picktable makes it with dmax=.\n"
+    "\n"
+    "The picks of one value of xs are one source's. Each source with\n"
+    "nmin= picks or more is fitted with t = t0 + d / V1, d the distance,\n"
+    "by least squares niter= times, each pass reweighting the picks by\n"
+    "Huber's weights of width huber= seconds (1 within it, sqrt(huber /\n"
+    "|r|) beyond), as delaytime does, so a stray pick does not pull the\n"
+    "line. Along the line, each source's V1 is then the median of the\n"
+    "nmed= sources about it in the order of xs (odd; 1 for none), the\n"
+    "window shrinking evenly at the ends. A source with fewer picks, its\n"
+    "picks at one distance, or a slope not above zero is left out and\n"
+    "counted.\n"
+    "\n"
+    "The output is a row per source in the order of xs, n1 = 5: xs, V1\n"
+    "after the median (m/s), t0 (s), the picks fitted, and their rms\n"
+    "residual (s); directvel_columns names them. A double table gives a\n"
+    "double output, a float one float. One line on stderr gives the\n"
+    "sources, those left out and the range of V1.\n";
+static const char *const usage_directvel[] = {
+    "" GB_CLI_PREFIX "directvel [niter=6 huber=0.004] [nmin=3] [nmed=1] near.rsf v1.rsf",
+    "" GB_CLI_PREFIX "directvel nmed=5 near.rsf v1.rsf",
+};
+static const gb_input inputs_directvel[] = {
+    { "near.rsf", "one", "float or double, n1 = 4 or 3",
+      "the near-offset picks: xs, xr, the distance and the time, or xs, xr and the time, one per index of axis 2; stdin when no file is named" },
+};
+static const gb_example examples_directvel[] = {
+    { "Two sources, the direct wave at 500 and at 800 m/s",
+      "" GB_CLI_PREFIX "math n1=1 n2=8 d2=1 result=\"1000*floor(x2/4)\" > xs.rsf\n" GB_CLI_PREFIX "math n1=1 n2=8 d2=1 result=\"10+10*(x2-4*floor(x2/4))\" > d.rsf\n" GB_CLI_PREFIX "math xs=xs.rsf d=d.rsf result=\"xs+d\" < xs.rsf > xr.rsf\n" GB_CLI_PREFIX "math xs=xs.rsf d=d.rsf result=\"d/(500+0.3*xs)\" < xs.rsf > t.rsf\n" GB_CLI_PREFIX "cat axis=1 xs.rsf xr.rsf d.rsf t.rsf > near.rsf\n" GB_CLI_PREFIX "directvel near.rsf v1.rsf 2>/dev/null\n" GB_CLI_PREFIX "window f1=1 n1=1 v1.rsf | " GB_CLI_PREFIX "disfil",
+      "0:           500          800", 0,
+      NULL, NULL },
+    { "A source needs nmin= picks",
+      "" GB_CLI_PREFIX "math n1=4 n2=2 result=\"1+x1\" > near.rsf\n" GB_CLI_PREFIX "directvel near.rsf v1.rsf",
+      "directvel: no source fitted of 1: 1 with fewer than nmin=3 picks, 0 with its picks at one distance or a slope not above zero (docs/specs/refraction-statics-v1.md sect. 3)", 1,
+      NULL, NULL },
+};
+static const char *const refs_directvel[] = {
+    "Huber, P. J., 1964, Robust estimation of a location parameter: Annals of Mathematical Statistics, 35, 73-101, doi:10.1214/aoms/1177703732.",
+};
+
 static const gb_param params_picktable[] = {
     { "xs",   "string", NULL,
       "the sources' positions along the line, metres, one per "
@@ -196,6 +252,12 @@ const gb_tool gb_tools[] = {
       inputs_delaytime, NP(inputs_delaytime),
       examples_delaytime, NP(examples_delaytime),
       refs_delaytime, NP(refs_delaytime), 0, gb_tool_delaytime, NULL },
+    { "directvel","The direct wave's velocity per source and along the line, from near-offset first breaks.",
+      desc_directvel, usage_directvel, NP(usage_directvel),
+      params_directvel, NP(params_directvel),
+      inputs_directvel, NP(inputs_directvel),
+      examples_directvel, NP(examples_directvel),
+      refs_directvel, NP(refs_directvel), 0, gb_tool_directvel, NULL },
     { "picktable","First breaks joined to the source and receiver positions, as a table of picks.",
       desc_picktable, usage_picktable, NP(usage_picktable),
       params_picktable, NP(params_picktable),
