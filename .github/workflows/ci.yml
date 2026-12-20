@@ -17,8 +17,9 @@
 ## the sha it resolves to (c04): every job checks out the sha, prints
 ## it, and runs make core-pin, which fails naming both shas when the
 ## tag resolves elsewhere. gabbro-passive's ci.yml is the pattern;
-## this one carries its gates and its sign-off check, and none of its
-## build, example or card jobs, since nothing is built here yet.
+## this one carries its gates, its build and test job and its sign-off
+## check, and none of its card jobs, since no tool here has a cuda
+## backend.
 ##
 ## the core is private, so the cross-repo checkout needs a read
 ## token: the CORE_READ_TOKEN secret (a fine-grained PAT with
@@ -157,6 +158,64 @@ jobs:
       ## REUSE.toml, with the texts in LICENSES/: the core's gate 1.
       - name: reuse lint, every file's licence on record
         run: reuse lint
+
+  build-and-tests:
+    name: build at the core pin, run the tests and the examples
+    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: read the core pin
+        id: pin
+        run: |
+          read -r tag sha < meta/CORE_PIN
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      ## full history: the core's header module derives each
+      ## generated file's written and updated months from git log,
+      ## and a shallow checkout would shift them.
+      - name: check out the core at the pin
+        uses: actions/checkout@v5
+        with:
+          repository: gabbro-ca/gabbro
+          ref: ${{ steps.pin.outputs.sha }}
+          path: build-core
+          fetch-depth: 0
+          token: ${{ secrets.CORE_READ_TOKEN || github.token }}
+
+      - name: the core the build ran at
+        run: |
+          git -C build-core rev-parse HEAD
+          make core-pin
+
+      ## a venv per job (c05): a fresh one in the workspace, which git
+      ## and the core's gates skip (build-*), its bin/ first on PATH for
+      ## every later step. numpy for the tests' references, pinned by
+      ## the core's meta/ci-constraints.txt at the pin.
+      - name: a fresh venv with numpy
+        run: |
+          python3 -m venv --clear build-venv
+          build-venv/bin/python -m pip install --quiet -c build-core/meta/ci-constraints.txt numpy
+          echo "$PWD/build-venv/bin" >> "$GITHUB_PATH"
+
+      ## the registry must match the tool.toml files, the same gate
+      ## the core runs on itself, through the core's codegen --root.
+      - name: the generated registry is current
+        run: make check
+
+      - name: build, warnings as errors
+        run: make WERROR=1
+
+      ## every tool against numpy statements of its spec
+      ## (docs/specs/refraction-statics-v1.md), with the core's tools
+      ## built beside for the inputs.
+      - name: the tests hold
+        run: make test
+
+      ## every documented example runs and prints what it says it
+      ## prints, with the core's own tools built for the pipelines.
+      - name: the examples run
+        run: make examples
 
   ## ruling 32 of the core's critic review of 2026-09-26: "merges need
   ## a sign-off, and ci checks pushes too", and "never add Claude as a

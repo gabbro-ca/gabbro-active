@@ -1,4 +1,4 @@
-## the active sibling's make targets against a core checkout at the pin.
+## build the active sibling against a core checkout at the pin.
 ##
 ## Written by Aaron Girard, Center for Wave Phenomena,
 ## Colorado School of Mines, December 2026.
@@ -14,20 +14,127 @@
 ## the pin meta/CORE_PIN names, one line: the tag, a space, and the
 ## full sha the tag resolves to (ci checks the sha out into
 ## build-core/ and make core-pin holds the tag to it; locally point
-## CORE at your integration checkout). nothing is built here yet: the
-## first tool brings the build, on the passive sibling's Makefile as the
-## pattern (the core's libgb, cli layer and codegen from CORE, the
-## registry generated with the core's codegen --root).
+## CORE at your integration checkout). the sibling compiles the core's
+## libgb and cli layer from that checkout, its own generated registry
+## (src/cli/tools.c, from the core's codegen with --root), its shared
+## table reader (src/cli/table.c) and its tools, the passive
+## sibling's Makefile being the pattern.
 ##
 ## usage:
-##     make core-pin CORE=<core checkout>   CORE is at the pin's sha,
-##                                          and the pin's tag resolves
-##                                          to it there
+##     make CORE=<core checkout>       build (default CORE=build-core;
+##                                     a changed CORE needs make clean
+##                                     first, the .d files name the old)
+##     make gen                        regenerate the registry
+##     make check                      registry current, per the core gate
+##     make core-pin                   CORE is at the pin's sha, and the
+##                                     pin's tag resolves to it there
+##     make test                       build, then every tests/test_*.py
+##                                     (a CORE off the pin is warned about)
+##     make core-tools                 build the core's own tools too,
+##                                     linked into $(BUILD) for examples
+##     make examples                   run every tool.toml example
+##     make clean
 
-CORE     ?= build-core
-PIN_FILE  = meta/CORE_PIN
+CC     ?= cc
+PYTHON ?= python3
+CORE   ?= build-core
+BUILD  ?= build
+WERROR ?=
 
-.PHONY: core-pin
+## a CORE that is not a core checkout fails here by name, before the
+## sed below would print its own errors; make clean and make core-pin
+## need no build.
+ifeq (,$(filter clean core-pin,$(MAKECMDGOALS)))
+ifeq (,$(wildcard $(CORE)/meta/project.toml))
+$(error set CORE=<core checkout>: '$(CORE)' holds no meta/project.toml; check out the core at the pin meta/CORE_PIN names (README.md, Building))
+endif
+endif
+
+WARN  = -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wstrict-prototypes
+OPT  ?= -O2 -g
+CSTD  = -std=c99
+
+ifeq ($(WERROR),1)
+WARN += -Werror
+endif
+
+CPPFLAGS += -I$(CORE)/src/libgb/include -I$(CORE)/src/libgb \
+            -I$(CORE)/third_party -I$(CORE)/src/cli -Isrc/cli \
+            -D_FILE_OFFSET_BITS=64
+CPPFLAGS += -MMD -MP
+ifeq ($(shell uname -s),Darwin)
+CPPFLAGS += -D_DARWIN_C_SOURCE
+else
+CPPFLAGS += -D_XOPEN_SOURCE=700
+endif
+
+CFLAGS += $(CSTD) $(OPT) $(WARN)
+LDLIBS += -lm
+
+## the project name and cli prefix are the core's, read from its one
+## file that states them, exactly as the core build reads them.
+META        = $(CORE)/meta/project.toml
+ifneq (,$(wildcard $(META)))
+PROJ_NAME  := $(shell sed -n 's/^name[ 	]*=[ 	]*"\([^"]*\)".*/\1/p'       $(META))
+CLI_PREFIX := $(shell sed -n 's/^cli_prefix[ 	]*=[ 	]*"\([^"]*\)".*/\1/p' $(META))
+endif
+NAME_DEFS   = -DGB_NAME='"$(PROJ_NAME)"' -DGB_CLI_PREFIX='"$(CLI_PREFIX)"'
+
+## the core's C the launcher links: libgb, the fft libgb carries, and
+## the cli layer, with gbreal.c where the core has it (gbutil.c reads
+## its offsets through it from December 2026 on).
+CORE_SRC = $(CORE)/src/libgb/dict.c  \
+           $(CORE)/src/libgb/error.c \
+           $(CORE)/src/libgb/file.c  \
+           $(CORE)/src/libgb/fmt.c   \
+           $(CORE)/src/libgb/hdr.c   \
+           $(CORE)/third_party/pocketfft/pocketfft.c \
+           $(CORE)/src/cli/gbcli.c   \
+           $(CORE)/src/cli/gbexpr.c  \
+           $(CORE)/src/cli/gbutil.c  \
+           $(wildcard $(CORE)/src/cli/gbreal.c)
+
+-include src/cli/tools.mk
+
+OWN_SRC = src/cli/main.c src/cli/tools.c src/cli/table.c \
+          $(foreach t,$(TOOL_NAMES),$(wildcard tools/$(t)/*.c))
+
+CORE_OBJ = $(CORE_SRC:$(CORE)/%.c=$(BUILD)/core/%.o)
+OWN_OBJ  = $(OWN_SRC:%.c=$(BUILD)/%.o)
+
+BIN  = $(BUILD)/$(CLI_PREFIX)active
+LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
+
+PIN_FILE ?= meta/CORE_PIN
+
+.PHONY: all gen check core-pin test core-tools examples clean
+
+all: $(BIN) $(LINK)
+
+$(BIN): $(CORE_OBJ) $(OWN_OBJ)
+	@mkdir -p $(dir $@)
+	$(CC) $(CORE_OBJ) $(OWN_OBJ) $(LDLIBS) -o $@
+
+$(LINK): $(BIN)
+	@ln -sf $(CLI_PREFIX)active $@
+
+$(BUILD)/core/%.o: $(CORE)/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(NAME_DEFS) $(CFLAGS) \
+	    $(if $(findstring pocketfft,$<),-Wno-conversion) -c $< -o $@
+
+$(BUILD)/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(NAME_DEFS) $(CFLAGS) -c $< -o $@
+
+## the registry is generated by the core's codegen against this tree
+## (ADR 0014: no script copies), and the check is the same gate the
+## core runs on itself.
+gen:
+	@$(PYTHON) -B $(CORE)/scripts/codegen.py --root .
+
+check:
+	@$(PYTHON) -B $(CORE)/scripts/codegen.py --root . --check
 
 ## the pin, held (the 2026-09-26 review, c04): the file is one line
 ## of two fields, the tag resolves to the pinned sha in CORE, and CORE
@@ -53,3 +160,37 @@ core-pin:
 	    echo "core-pin: $(CORE) is at $$head, but $(PIN_FILE) pins" \
 	         "$$sha ($$tag)" >&2; exit 1; fi; \
 	echo "core-pin: $(CORE) is at $$sha, the commit $$tag names"
+
+## every tool's tests, each against numpy statements of its spec
+## (docs/specs/refraction-statics-v1.md), with the core's tools beside
+## them for the inputs. a CORE off the pin is warned about first, not
+## refused, so the tests run against an integration checkout, never
+## silently.
+test: all core-tools
+	@$(MAKE) -s core-pin CORE=$(CORE) PIN_FILE=$(PIN_FILE) >/dev/null 2>&1 || \
+	    echo "test: warning: $(CORE) is not at the pin $(PIN_FILE) names;" \
+	         "the tests run against it anyway (make core-pin says why)" >&2
+	@for t in tests/test_*.py; do \
+	    $(PYTHON) -B $$t --build $(BUILD) --core $(CORE) || exit 1; done
+
+## the core's own tools, built in the core checkout and linked here so
+## the examples and the tests (which make their inputs with spike,
+## math and window) find one PATH.
+core-tools:
+	@$(MAKE) -s -C $(CORE) tools >/dev/null
+	@mkdir -p $(BUILD)
+	@for t in $(CORE)/build-make/$(CLI_PREFIX)*; do \
+	    ln -sf $$(cd $$(dirname $$t) && pwd)/$$(basename $$t) \
+	           $(BUILD)/$$(basename $$t); done
+
+## a python-backed tool imports the core's package: the checkout at
+## the pin serves it, ahead of any the python has installed.
+CORE_PY = PYTHONPATH="$(abspath $(CORE))/python$${PYTHONPATH:+:$$PYTHONPATH}"
+
+examples: all core-tools
+	@$(CORE_PY) $(PYTHON) -B $(CORE)/scripts/test_examples.py --root . --build $(BUILD)
+
+clean:
+	rm -rf $(BUILD)
+
+-include $(CORE_OBJ:.o=.d) $(OWN_OBJ:.o=.d)
