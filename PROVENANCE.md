@@ -1,6 +1,6 @@
 # Provenance log, gabbro-active
 
-Updated 2026-12-19 17:17 MST
+Updated 2026-12-19 17:18 MST
 
 Running record of every external source consulted, per module, for
 this repository. Updated in the same PR as the code that consulted
@@ -22,6 +22,21 @@ The log starts 2026-12-19, the day the repository was scaffolded
 (the core's ADR 0080).
 
 ---
+
+### tools/statics/, docs/specs/refraction-statics-v1.md sect. 5
+- source:      Lawton, D. C., 1989, Computation of refraction static
+               corrections using first-break traveltime differences:
+               Geophysics, 54, 1289-1296; Cox, M., 1999, Static
+               Corrections for Seismic Reflection Surveys, SEG
+- consulted:   2026-12-19
+- by:          Aaron Girard
+- what:        the weathered layer's thickness from its delay time,
+               D V1 V2 / sqrt(V2^2 - V1^2), and a station's static to a
+               datum through it, -(h / V1 + (E - h - Ed) / Vr), with a
+               flat or a floating datum; the SEG-Y scalars of the
+               coordinates and elevations from the core's
+               docs/specs/segy-v1.md
+- copied?:     no
 
 ### tools/plusminus/, docs/specs/refraction-statics-v1.md sect. 4
 - source:      Hagedoorn, J. G., 1959, The plus-minus method of
@@ -77,3 +92,4 @@ and this list to each other in ci.
 - `tools/delaytime/`: its header reads `Provenance: original work`; its tool.toml cites Hagedoorn (1959); Palmer (1986); Lawton (1989); Huber (1964).
 - `tools/directvel/`: its header reads `Provenance: original work` and `Algorithm: Huber (1964), Annals of Mathematical Statistics 35:73-101, the weights of the reweighted least squares.`; its tool.toml cites Huber (1964).
 - `tools/plusminus/`: its header reads `Provenance: original work` and `Algorithm: Hagedoorn (1959), Geophysical Prospecting 7:158-182, the plus and minus times of reciprocal shots.`; its tool.toml cites Hagedoorn (1959).
+- `tools/statics/`: its header reads `Provenance: original work` and `Algorithm: Lawton (1989), Geophysics 54:1289-1296, and Cox (1999), Static Corrections for Seismic Reflection Surveys, SEG: the weathered layer's thickness from its delay time and the static to a datum through it.`; its tool.toml cites Lawton (1989); Cox (1999).

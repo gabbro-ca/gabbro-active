@@ -1,0 +1,130 @@
+# the statics tool: source and receiver statics to a datum, one shift per trace, from the near-surface model.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, December 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "statics"
+summary = "Source and receiver statics to a datum, one shift per trace, from the near-surface model."
+
+usage = [
+    "{gb}statics line=st.rsf model=m.rsf v1=... | direct=v1.rsf [vr=...] datum=... | fdatum=... [partout=p.rsf] hdr.rsf shifts.rsf",
+    "{gb}statics line=st.rsf model=dl.rsf direct=v1.rsf vr=2000 datum=100 hdr.rsf shifts.rsf",
+]
+
+description = """
+The shift that takes each trace from its source and receiver at the
+surface down to a datum, through the near-surface model, one value
+per trace in the header table's order, which timeshift applies as it
+stands (docs/specs/refraction-statics-v1.md sect. 5).
+
+The sources and receivers come from the input, a header table (a row
+per key named key<k>, a column per trace) that geometry filled: sx, sy,
+gx and gy under scalco, selev and gelev under scalel (negative
+divides, positive multiplies). Their positions along the line are
+taken with line=, geometry's table of stations, whose line_x0,
+line_y0, line_ux and line_uy it reads: the frame delaytime's model
+and the picks are in. A source below the surface (sdepth) is refused.
+
+At each station the delay D and the refractor's velocity V2 come from
+model=, delaytime's output, and V1 from v1= (m/s) or direct=,
+directvel's table, each linear between its points and held at its
+ends. The weathered layer is h = D V1 V2 / sqrt(V2^2 - V1^2) thick, 0
+where V2 is not above V1 (counted on stderr), and the station's
+static to the datum Ed is -(h / V1 + (E - h - Ed) / Vr), E its
+elevation, Vr vr= or else V2 there. The datum is flat at datum=
+metres, or floating: the receivers' elevations averaged over fdatum=
+metres along the line, interpolated for the sources.
+
+The output is the source's static plus the receiver's for each
+trace, seconds, n1 = the traces; partout= writes the two, n1 = 2 per
+trace. Double for a double model, float otherwise. One line on stderr
+gives the traces and the range of the stations' statics.
+"""
+
+references = [
+    "Lawton, D. C., 1989, Computation of refraction static corrections using first-break traveltime differences: Geophysics, 54, 1289-1296, doi:10.1190/1.1442588.",
+    "Cox, M., 1999, Static Corrections for Seismic Reflection Surveys: Society of Exploration Geophysicists, Geophysical References Series 9, doi:10.1190/1.9781560801818.",
+]
+
+[[input]]
+name   = "hdr.rsf"
+count  = "one"
+format = "int, float or double, a row per key, a column per trace"
+doc    = "the header table geometry filled: sx, sy, gx, gy, selev, gelev, scalco and scalel by name; stdin when no file is named"
+
+[[input]]
+name   = "line=st.rsf"
+count  = "one"
+format = "any, its header carrying line_x0, line_y0, line_ux and line_uy"
+doc    = "geometry's table of stations, for the line the positions are measured along"
+
+[[input]]
+name   = "model=m.rsf"
+count  = "one"
+format = "float or double, n1 = 3"
+doc    = "delaytime's model: delay, v2, depth on its grid along the line"
+
+[[input]]
+name   = "direct=v1.rsf"
+count  = "one or none"
+format = "float or double, n1 = 5"
+doc    = "directvel's table, V1 per source along the line, in place of v1="
+
+[[example]]
+title   = "A flat or a floating datum must be named"
+cmd     = '''
+{gb}spike n1=8 n2=2 > h.rsf
+{gb}statics line=h.rsf model=h.rsf v1=600 h.rsf s.rsf'''
+expect  = "statics: give one of datum=, a flat datum's elevation in metres, and fdatum=, the length in metres the receivers' elevations are averaged over for a floating datum (docs/specs/refraction-statics-v1.md sect. 5)"
+refuses = true
+
+[[param]]
+name = "line"
+type = "string"
+file = "in"
+doc  = "geometry's table of stations, whose line keys set the positions along the line; must be given"
+
+[[param]]
+name = "model"
+type = "string"
+file = "in"
+doc  = "delaytime's model of the refractor; must be given"
+
+[[param]]
+name = "v1"
+type = "float"
+doc  = "the weathered layer's velocity, m/s; or direct="
+
+[[param]]
+name = "direct"
+type = "string"
+file = "in"
+doc  = "directvel's table of V1 along the line; or v1="
+
+[[param]]
+name    = "vr"
+type    = "float"
+default = "V2 at each station"
+doc     = "the replacement velocity, m/s"
+
+[[param]]
+name = "datum"
+type = "float"
+doc  = "a flat datum's elevation, metres; or fdatum="
+
+[[param]]
+name = "fdatum"
+type = "float"
+doc  = "a floating datum: the length, metres, the receivers' elevations are averaged over along the line; or datum="
+
+[[param]]
+name = "partout"
+type = "string"
+file = "out"
+doc  = "where to write each trace's source and receiver statics, n1 = 2"

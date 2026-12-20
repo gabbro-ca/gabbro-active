@@ -3,7 +3,7 @@
 
 # The tools
 
-Updated 2026-12-19 17:17 MST
+Updated 2026-12-19 17:18 MST
 
 One directory per tool, each with a `tool.toml`, the same registry
 pattern as the core: the toml is the single source of truth and the
@@ -18,6 +18,7 @@ section of [`docs/specs/refraction-statics-v1.md`](../docs/specs/refraction-stat
 | `picktable` | the first breaks of `fbpick` joined to the sources' and receivers' positions along the line, as the table of picks the refraction tools read | sect. 2 | K1 to K3: the selection against numpy, a table of no rows, the refusals |
 | `directvel` | the direct wave's velocity V1 per source and along the line, from near-offset picks, robust to stray picks | sect. 3 | V1 to V6: the fit against numpy, the robustness, the running median, what is left out, the types, the refusals |
 | `plusminus` | delay times and the refractor's velocity by the plus-minus method where reciprocal shots exist, an estimate independent of the delay-time inversion, with how far a model is from it | sect. 4 | M1 to M5: the method exactly, the pairing and medians against numpy, model=, the types, the refusals |
+| `statics` | source and receiver statics to a flat or floating datum from the near-surface model, the header table and a replacement velocity, one shift per trace for timeshift | sect. 5 | S1 to S4: the formula in numpy, no weathered layer, the types, the refusals |
 
 Building them needs a core checkout at the pin (`README.md`,
 Building). Every `tool.toml` example runs in ci and prints what it
@@ -29,3 +30,4 @@ says it prints (`make examples`).
 | [gbdirectvel](directvel.md) | The direct wave's velocity per source and along the line, from near-offset first breaks. |
 | [gbpicktable](picktable.md) | First breaks joined to the source and receiver positions, as a table of picks. |
 | [gbplusminus](plusminus.md) | Delay times and the refractor's velocity by the plus-minus method, where reciprocal shots exist. |
+| [gbstatics](statics.md) | Source and receiver statics to a datum, one shift per trace, from the near-surface model. |

@@ -1,6 +1,6 @@
 # Refraction statics, v1
 
-Updated 2026-12-19 16:56 MST
+Updated 2026-12-19 16:57 MST
 
 The steps of a 2-D land line from first breaks to statics applied
 (the core's issue #520 and ADR 0080). The core picks the first
@@ -144,3 +144,58 @@ and positions jittered within tol=, the tool against a numpy
 statement of the same pairing and medians, the positions and counts
 exactly, the delays to 1e-12 s and V2 to 1e-12 relative; the model=
 line against numpy; each refusal by its line.
+
+## 5. statics: source and receiver statics to a datum
+
+The shift that takes each trace from its source and receiver at the
+surface to a datum, through the near-surface model, as one value per
+trace in the order of the header table, which `timeshift` reads
+(Lawton, 1989; Cox, 1999).
+
+- **The stations.** Each trace's source and receiver are read from a
+  header table, the input by position (a row per key named key<k>, a
+  column per trace, as `geometry` fills it, and as `headermath` reads
+  it): sx, sy, gx, gy under the SEG-Y
+  scalar scalco, selev and gelev under scalel (a negative scalar
+  divides, a positive multiplies, 0 is none). Their positions along
+  the line are s = (x - line_x0) line_ux + (y - line_y0) line_uy,
+  the line keys read from line= (`geometry`'s table of stations
+  carries them), the frame `delaytime`'s model and the picks are in.
+  A source below the surface (a sdepth row not zero) is refused, its
+  static not being one of these.
+- **The near surface.** At each station, the delay D and the
+  refractor's velocity V2 from `delaytime`'s model (model=, linear
+  between its nodes and held at its ends, as `delaytime`
+  interpolates), and V1 from v1= (a number, m/s) or from direct=,
+  `directvel`'s table, interpolated in xs the same way. The weathered
+  layer's thickness is h = D V1 V2 / sqrt(V2^2 - V1^2), and 0 where V2
+  is not above V1, which is counted on stderr.
+- **The static** of a station at elevation E to the datum Ed, with
+  the replacement velocity Vr, is T = -(h / V1 + (E - h - Ed) / Vr):
+  the time down through the weathered layer and on to the datum taken
+  off. vr= is Vr in m/s; not given, it is V2 at the station. The
+  datum is flat at datum= metres, or floating: the receivers'
+  elevations averaged over fdatum= metres along the line (a running
+  mean of the receivers within fdatum=/2 of each), interpolated in s
+  for the sources. One of the two is given.
+- **The output** is the source's static plus the receiver's for every
+  trace, seconds, n1 = the traces, in the header table's order: a
+  shift timeshift applies as it stands (a negative static moves the
+  trace earlier). partout= writes the two parts, n1 = 2 (source,
+  receiver) per trace. Double for a double model and float otherwise.
+  One line on stderr gives the traces, the stations' range of
+  statics and how many had no thickness.
+- **Refused** before anything is written: line= or model= not given,
+  a header table that lacks a row it needs (named), line= without the
+  line keys, model= not
+  n1 = 3, both or neither of v1= and direct=, both or neither of
+  datum= and fdatum=, a velocity not above zero, and a source below the
+  surface.
+
+**Reference case and tolerance.** A line at an angle to the map's
+axes, stations with elevations under scalel=-100 and coordinates
+under scalco=-10, a model with the delay and V2 varying along it, V1
+by number and by a table: every trace's static, and its two parts,
+against the formula in numpy to 1e-9 s for a double model, with the
+datum flat and floating and Vr given and not; V2 not above V1 giving
+no thickness and counted; each refusal by its line.
