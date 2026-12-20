@@ -13,8 +13,9 @@
 ## beside its tag (ADR 0014; the sha, since a tag can move and a sha
 ## cannot); it becomes a released wheel the day the core first
 ## publishes. hatchling refuses a direct-url dependency unless told
-## to allow it, which [tool.hatch.metadata] does. the package is a
-## stub, the version and nothing else, until the first tool lands.
+## to allow it, which [tool.hatch.metadata] does. numpy is named as
+## the core names it, since the python-backed tools import it
+## themselves.
 
 [build-system]
 requires      = ["hatchling"]
@@ -23,12 +24,13 @@ build-backend = "hatchling.build"
 [project]
 name            = "gabbro-active"
 version         = "0.0.0"
-description     = "Active-source processing for gabbro: the near surface and refraction statics (a stub python package; nothing built yet)"
+description     = "Active-source processing for gabbro: the near surface and refraction statics"
 readme          = "README.md"
 license         = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies    = [
     "gabbro @ git+https://github.com/gabbro-ca/gabbro.git@fd01ca33e0a8e85ccb926fa016355f8fc9d3a060",
+    "numpy>=1.24",
 ]
 
 [project.urls]

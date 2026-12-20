@@ -14,7 +14,8 @@
  * binary, every sibling tool, dispatched on argv[0] exactly as the
  * core's, so <prefix>picktable and `<prefix>active picktable` are the
  * same code path. it carries list and doc and nothing else: the flow
- * verbs and find belong to the core launcher. */
+ * verbs and find belong to the core launcher. its python-backed tools
+ * run modules of the package python/<name>_active. */
 
 #include <stdio.h>
 #include <string.h>
@@ -67,6 +68,9 @@ int main(int argc, char **argv)
     const gb_tool *tool;
 
     gbcli_set_argv0(argv[0]);
+    /* a python-backed tool here runs a module of this sibling's own
+     * package (the core's ADR 0046, the amendment of 2026-12-19). */
+    gbcli_python_package = GB_NAME "_active";
 
     /* invoked under a tool's own name: <prefix><tool>. */
     if (strcmp(base, LAUNCHER) != 0 &&

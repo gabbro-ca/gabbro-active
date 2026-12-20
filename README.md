@@ -1,6 +1,6 @@
 # gabbro-active
 
-Updated 2026-12-19 16:35 MST
+Updated 2026-12-19 16:50 MST
 
 Active-source processing for gabbro: the near surface and refraction
 statics, as a 1.x sibling of the core,
@@ -9,9 +9,10 @@ The family's focus is passive; this sibling holds the few steps only
 active surveys need, and 1.0's promise, a passive and continuous
 processing framework, is unchanged.
 
-**Status: building, 2026-12-19.** One tool so far, `picktable`, which
-joins the first breaks of the core's `fbpick` to the positions along
-the line as the table of picks the refraction tools read
+**Status: building, 2026-12-19.** Two tools so far: `picktable`,
+which joins the first breaks of the core's `fbpick` to the positions
+along the line as the table of picks the refraction tools read, and
+`delaytime`, the delay-time model of a refractor, moved from the core
 ([`docs/tools/`](docs/tools/index.md),
 [`docs/specs/refraction-statics-v1.md`](docs/specs/refraction-statics-v1.md)).
 The rest of issue #520's chain follows as below.
@@ -21,10 +22,9 @@ The rest of issue #520's chain follows as below.
 From the core's ADR 0080 and issue #520 (refraction statics):
 
 - here: the first breaks joined to the geometry (`picktable`), the
-  delay-time model of a refractor (`delaytime`, which moves from the
-  core once this tree builds a python-backed tool), the direct wave's
-  velocity, the plus-minus check, and source and receiver statics to
-  a datum;
+  delay-time model of a refractor (`delaytime`, moved from the core),
+  the direct wave's velocity, the plus-minus check, and source and
+  receiver statics to a datum;
 - in the core: first-break picking (`fbpick`), a per-trace time shift
   from a table or a header, `geometry`, and the SEG-Y and SEG-D
   readers, since they serve passive records too.
@@ -54,10 +54,13 @@ since the tests and the examples make their inputs with them. On a
 Mac with Anaconda's base first on PATH, put `/usr/bin` first for the
 build, as the core's README says.
 
-The python package (`pip install -e .`, python 3.11 or newer) is a
-stub: it carries the version and nothing else. Its one dependency is
-the core at the pinned sha, over git, until the core publishes a
-wheel.
+The python package (`pip install -e .`, python 3.11 or newer) holds
+the modules of the python-backed tools (`delaytime`). It depends on
+numpy and on the core at the pinned sha, over git, until the core
+publishes a wheel. A python-backed tool run from `build/` finds this
+tree's package above the binary; the core's comes from that install,
+or from `PYTHONPATH=<core>/python`, which `make test` and
+`make examples` set to the checkout at the pin.
 
 ## How this repo relates to the core
 

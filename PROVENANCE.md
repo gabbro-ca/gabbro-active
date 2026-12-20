@@ -1,6 +1,6 @@
 # Provenance log, gabbro-active
 
-Updated 2026-12-19 16:36 MST
+Updated 2026-12-19 16:49 MST
 
 Running record of every external source consulted, per module, for
 this repository. Updated in the same PR as the code that consulted
@@ -23,7 +23,23 @@ The log starts 2026-12-19, the day the repository was scaffolded
 
 ---
 
-No entries: no external source has been consulted for the code here.
+### python/gabbro_active/delaytime.py, tools/delaytime/ (moved from the core, 2026-12-19)
+- source:      Hagedoorn, J. G., 1959, The plus-minus method of
+               interpreting seismic refraction sections: Geophysical
+               Prospecting, 7, 158-182; Palmer, D., 1986, Refraction
+               Seismics, Geophysical Press; Lawton, D. C., 1989,
+               Computation of refraction static corrections using
+               first-break traveltime differences: Geophysics, 54,
+               1289-1296; Huber, P. J., 1964, Annals of Mathematical
+               Statistics, 35, 73-101
+- consulted:   2026-12-18, for the core's delaytime (the core's #568)
+- by:          Aaron Girard
+- what:        each pick as two delay times and the integral of the
+               refractor's slowness between source and receiver, the
+               least-squares form of the plus-minus method; the depth
+               D V1 V2 / sqrt(V2^2 - V1^2); Huber's weights
+- copied?:     no; the module, tool.toml and tests moved from the core
+               unchanged but for the package they import from
 
 ## The tools, by their headers
 
@@ -35,3 +51,4 @@ core's `scripts/check_citations.py --root .` holds header, tool.toml
 and this list to each other in ci.
 
 - `tools/picktable/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
+- `tools/delaytime/`: its header reads `Provenance: original work`; its tool.toml cites Hagedoorn (1959); Palmer (1986); Lawton (1989); Huber (1964).
