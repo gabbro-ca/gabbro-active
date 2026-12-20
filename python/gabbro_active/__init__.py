@@ -13,8 +13,9 @@ The python side of gabbro-active, the sibling that holds the steps
 only active surveys need: the near surface and refraction statics
 (the core's ADR 0014 and ADR 0080).
 
-The package is a stub: it carries the version and nothing else.
-Nothing is built here yet.
+Its modules are the python-backed tools of this tree, each a
+function first (the core's ADR 0046): delaytime, the delay-time model
+of a refractor, moved from the core (ADR 0080).
 '''
 
 __version__ = '0.0.0'

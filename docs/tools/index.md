@@ -3,7 +3,7 @@
 
 # The tools
 
-Updated 2026-12-19 16:36 MST
+Updated 2026-12-19 16:50 MST
 
 One directory per tool, each with a `tool.toml`, the same registry
 pattern as the core: the toml is the single source of truth and the
@@ -14,6 +14,7 @@ section of [`docs/specs/refraction-statics-v1.md`](../docs/specs/refraction-stat
 
 | tool | what it does | spec | what the tests hold it to |
 |---|---|---|---|
+| `delaytime` | a refractor's delay times and velocity along a line from head-wave picks, by regularised least squares; python-backed, moved from the core | the core's ADR 0080 | T1 to T3 and the function test, moved with it |
 | `picktable` | the first breaks of `fbpick` joined to the sources' and receivers' positions along the line, as the table of picks the refraction tools read | sect. 2 | K1 to K3: the selection against numpy, a table of no rows, the refusals |
 
 Building them needs a core checkout at the pin (`README.md`,
@@ -22,4 +23,5 @@ says it prints (`make examples`).
 
 | tool | summary |
 |---|---|
+| [gbdelaytime](delaytime.md) | A refractor's delay times and velocity along a line from head-wave picks, by regularised least squares. |
 | [gbpicktable](picktable.md) | First breaks joined to the source and receiver positions, as a table of picks. |
