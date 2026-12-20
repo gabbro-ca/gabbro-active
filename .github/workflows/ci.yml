@@ -190,12 +190,14 @@ jobs:
 
       ## a venv per job (c05): a fresh one in the workspace, which git
       ## and the core's gates skip (build-*), its bin/ first on PATH for
-      ## every later step. numpy for the tests' references, pinned by
-      ## the core's meta/ci-constraints.txt at the pin.
-      - name: a fresh venv with numpy
+      ## every later step. numpy for the tests' references, and numpy
+      ## and matplotlib for the example flows, which the core's flow
+      ## gate needs before it runs any; pinned by the core's
+      ## meta/ci-constraints.txt at the pin.
+      - name: a fresh venv with numpy and matplotlib
         run: |
           python3 -m venv --clear build-venv
-          build-venv/bin/python -m pip install --quiet -c build-core/meta/ci-constraints.txt numpy
+          build-venv/bin/python -m pip install --quiet -c build-core/meta/ci-constraints.txt numpy matplotlib
           echo "$PWD/build-venv/bin" >> "$GITHUB_PATH"
 
       ## the registry must match the tool.toml files, the same gate
@@ -216,6 +218,14 @@ jobs:
       ## prints, with the core's own tools built for the pipelines.
       - name: the examples run
         run: make examples
+
+      ## the flows under examples/, through the core's gate: each run
+      ## in a copy, held to its check.py, planned idle, and rerun
+      ## apart by gb repro (examples/README.md). --require-deps makes a
+      ## missing numpy or matplotlib a failure here, where it would
+      ## otherwise skip every flow out loud and pass.
+      - name: every example flow runs, checks its claim, and reproduces
+        run: make exampleflows FLOW_REQUIRE=--require-deps
 
   ## ruling 32 of the core's critic review of 2026-09-26: "merges need
   ## a sign-off, and ci checks pushes too", and "never add Claude as a
