@@ -203,9 +203,13 @@ examples: all core-tools
 FLOW_GATE = PATH="$(abspath $(BUILD)):$$PATH" $(CORE_PY) $(PYTHON) -B \
             $(CORE)/scripts/test_examples.py --build $(CORE)/build-make
 
+## FLOW_REQUIRE=--require-deps fails, rather than skips, on a missing
+## numpy or matplotlib, as ci runs it.
+FLOW_REQUIRE ?=
+
 exampleflows: all core-tools
 	@$(FLOW_GATE) --self-test
-	@$(FLOW_GATE) --flows examples
+	@$(FLOW_GATE) --flows examples $(FLOW_REQUIRE)
 
 clean:
 	rm -rf $(BUILD)
