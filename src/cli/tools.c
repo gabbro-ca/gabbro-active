@@ -243,6 +243,66 @@ static const gb_example examples_picktable[] = {
       NULL, NULL },
 };
 
+static const gb_param params_plusminus[] = {
+    { "tol",   "float",  "1",
+      "positions closer than this are one station, metres", NULL, NULL },
+    { "nwin",  "int",    "5",
+      "the receivers of the minus time's slope about each, odd and "
+      "3 or more", NULL, NULL },
+    { "model", "string", NULL,
+      "delaytime's model to check the delays and V2 against; one "
+      "line on stderr says how far they are", NULL, "in" },
+};
+static const char desc_plusminus[] =
+    "An estimate of the delay times and the refractor's velocity that owes\n"
+    "nothing to delaytime's least squares, so its model can be checked\n"
+    "against it (Hagedoorn, 1959; docs/specs/refraction-statics-v1.md\n"
+    "sect. 4). The input is a table of head-wave picks only, beyond the\n"
+    "crossover, a row per pick of n1 = 4 (xs, xr, the distance, the time)\n"
+    "or 3, as picktable makes it with dmin=. Positions within tol= metres\n"
+    "are one station.\n"
+    "\n"
+    "For every pair of sources A < B with a reciprocal time (A's pick at\n"
+    "a receiver at B, or B's at A, or the mean of the two), and every\n"
+    "receiver G between them picked from both, the plus time t_AG + t_BG\n"
+    "- T_AB is twice the delay time at G, and the minus time t_AG - t_BG\n"
+    "rises along the line at twice the refractor's slowness. The delay at\n"
+    "G is the median over the pairs of half the plus time; V2 the median\n"
+    "of 2 over the minus time's slope, by least squares over the nwin=\n"
+    "receivers of the pair about G (odd, shrinking evenly at the pair's\n"
+    "ends), 0 where no pair has three.\n"
+    "\n"
+    "The output is a row per receiver station with a pair, in the order\n"
+    "of x, n1 = 4: x, the delay (s), V2 (m/s) and the pairs;\n"
+    "plusminus_columns names them. A double table gives a double output,\n"
+    "a float one float. With model=, delaytime's output, one more line on\n"
+    "stderr gives how far its delays are from these, rms and at most, its\n"
+    "own taken as delaytime interpolates them, and V2's rms difference in\n"
+    "percent.\n";
+static const char *const usage_plusminus[] = {
+    "" GB_CLI_PREFIX "plusminus [tol=1] [nwin=5] [model=m.rsf] head.rsf pm.rsf",
+    "" GB_CLI_PREFIX "plusminus model=dl.rsf head.rsf pm.rsf",
+};
+static const gb_input inputs_plusminus[] = {
+    { "head.rsf", "one", "float or double, n1 = 4 or 3",
+      "the head-wave picks: xs, xr, the distance and the time, or xs, xr and the time, one per index of axis 2; stdin when no file is named" },
+    { "model=m.rsf", "one or none", "float or double, n1 = 3",
+      "delaytime's model to check against: delay, v2, depth on its grid along the line" },
+};
+static const gb_example examples_plusminus[] = {
+    { "Two shots at the ends of five stations: the delay, 1/128 s, at the three between",
+      "" GB_CLI_PREFIX "math n1=1 n2=8 d2=1 result=\"256*floor(x2/4)\" > xs.rsf\n" GB_CLI_PREFIX "math n1=1 n2=8 d2=1 \\\n    result=\"64*(x2+1-5*floor(x2/4))\" > xr.rsf\n" GB_CLI_PREFIX "math xs=xs.rsf xr=xr.rsf result=\"0.015625+abs(xr-xs)/2048\" < xs.rsf > t.rsf\n" GB_CLI_PREFIX "cat axis=1 xs.rsf xr.rsf t.rsf > head.rsf\n" GB_CLI_PREFIX "plusminus head.rsf pm.rsf 2>/dev/null\n" GB_CLI_PREFIX "window n1=1 f1=1 pm.rsf | " GB_CLI_PREFIX "disfil",
+      "0:     0.0078125    0.0078125    0.0078125", 0,
+      NULL, NULL },
+    { "Without a reciprocal time there is no plus time",
+      "" GB_CLI_PREFIX "math n1=3 n2=4 result=\"1+x1\" > head.rsf\n" GB_CLI_PREFIX "plusminus head.rsf pm.rsf",
+      "plusminus: no pair of the 1 sources has a reciprocal time, a pick of each at the other's position within tol= metres; the method needs shots at receivers (docs/specs/refraction-statics-v1.md sect. 4)", 1,
+      NULL, NULL },
+};
+static const char *const refs_plusminus[] = {
+    "Hagedoorn, J. G., 1959, The plus-minus method of interpreting seismic refraction sections: Geophysical Prospecting, 7, 158-182, doi:10.1111/j.1365-2478.1959.tb01460.x.",
+};
+
 #define NP(a) (int)(sizeof (a) / sizeof (a)[0])
 
 const gb_tool gb_tools[] = {
@@ -264,6 +324,12 @@ const gb_tool gb_tools[] = {
       inputs_picktable, NP(inputs_picktable),
       examples_picktable, NP(examples_picktable),
       NULL, 0, 0, gb_tool_picktable, NULL },
+    { "plusminus","Delay times and the refractor's velocity by the plus-minus method, where reciprocal shots exist.",
+      desc_plusminus, usage_plusminus, NP(usage_plusminus),
+      params_plusminus, NP(params_plusminus),
+      inputs_plusminus, NP(inputs_plusminus),
+      examples_plusminus, NP(examples_plusminus),
+      refs_plusminus, NP(refs_plusminus), 0, gb_tool_plusminus, NULL },
 };
 
 const int gb_tool_count = (int)(sizeof gb_tools / sizeof gb_tools[0]);

@@ -1,0 +1,100 @@
+# the plusminus tool: delay times and the refractor's velocity by the plus-minus method, where reciprocal shots exist.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, December 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "plusminus"
+summary = "Delay times and the refractor's velocity by the plus-minus method, where reciprocal shots exist."
+
+usage = [
+    "{gb}plusminus [tol=1] [nwin=5] [model=m.rsf] head.rsf pm.rsf",
+    "{gb}plusminus model=dl.rsf head.rsf pm.rsf",
+]
+
+description = """
+An estimate of the delay times and the refractor's velocity that owes
+nothing to delaytime's least squares, so its model can be checked
+against it (Hagedoorn, 1959; docs/specs/refraction-statics-v1.md
+sect. 4). The input is a table of head-wave picks only, beyond the
+crossover, a row per pick of n1 = 4 (xs, xr, the distance, the time)
+or 3, as picktable makes it with dmin=. Positions within tol= metres
+are one station.
+
+For every pair of sources A < B with a reciprocal time (A's pick at
+a receiver at B, or B's at A, or the mean of the two), and every
+receiver G between them picked from both, the plus time t_AG + t_BG
+- T_AB is twice the delay time at G, and the minus time t_AG - t_BG
+rises along the line at twice the refractor's slowness. The delay at
+G is the median over the pairs of half the plus time; V2 the median
+of 2 over the minus time's slope, by least squares over the nwin=
+receivers of the pair about G (odd, shrinking evenly at the pair's
+ends), 0 where no pair has three.
+
+The output is a row per receiver station with a pair, in the order
+of x, n1 = 4: x, the delay (s), V2 (m/s) and the pairs;
+plusminus_columns names them. A double table gives a double output,
+a float one float. With model=, delaytime's output, one more line on
+stderr gives how far its delays are from these, rms and at most, its
+own taken as delaytime interpolates them, and V2's rms difference in
+percent.
+"""
+
+references = [
+    "Hagedoorn, J. G., 1959, The plus-minus method of interpreting seismic refraction sections: Geophysical Prospecting, 7, 158-182, doi:10.1111/j.1365-2478.1959.tb01460.x.",
+]
+
+[[input]]
+name   = "head.rsf"
+count  = "one"
+format = "float or double, n1 = 4 or 3"
+doc    = "the head-wave picks: xs, xr, the distance and the time, or xs, xr and the time, one per index of axis 2; stdin when no file is named"
+
+[[input]]
+name   = "model=m.rsf"
+count  = "one or none"
+format = "float or double, n1 = 3"
+doc    = "delaytime's model to check against: delay, v2, depth on its grid along the line"
+
+[[example]]
+title   = "Two shots at the ends of five stations: the delay, 1/128 s, at the three between"
+cmd     = '''
+{gb}math n1=1 n2=8 d2=1 result="256*floor(x2/4)" > xs.rsf
+{gb}math n1=1 n2=8 d2=1 \
+    result="64*(x2+1-5*floor(x2/4))" > xr.rsf
+{gb}math xs=xs.rsf xr=xr.rsf result="0.015625+abs(xr-xs)/2048" < xs.rsf > t.rsf
+{gb}cat axis=1 xs.rsf xr.rsf t.rsf > head.rsf
+{gb}plusminus head.rsf pm.rsf 2>/dev/null
+{gb}window n1=1 f1=1 pm.rsf | {gb}disfil'''
+expect  = "0:     0.0078125    0.0078125    0.0078125"
+
+[[example]]
+title   = "Without a reciprocal time there is no plus time"
+cmd     = '''
+{gb}math n1=3 n2=4 result="1+x1" > head.rsf
+{gb}plusminus head.rsf pm.rsf'''
+expect  = "plusminus: no pair of the 1 sources has a reciprocal time, a pick of each at the other's position within tol= metres; the method needs shots at receivers (docs/specs/refraction-statics-v1.md sect. 4)"
+refuses = true
+
+[[param]]
+name    = "tol"
+type    = "float"
+default = "1"
+doc     = "positions closer than this are one station, metres"
+
+[[param]]
+name    = "nwin"
+type    = "int"
+default = "5"
+doc     = "the receivers of the minus time's slope about each, odd and 3 or more"
+
+[[param]]
+name = "model"
+type = "string"
+file = "in"
+doc  = "delaytime's model to check the delays and V2 against; one line on stderr says how far they are"
