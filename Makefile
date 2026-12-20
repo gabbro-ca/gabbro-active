@@ -33,6 +33,8 @@
 ##     make core-tools                 build the core's own tools too,
 ##                                     linked into $(BUILD) for examples
 ##     make examples                   run every tool.toml example
+##     make exampleflows               run every flow under examples/
+##                                     through the core's gate
 ##     make clean
 
 CC     ?= cc
@@ -107,7 +109,7 @@ LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
 PIN_FILE ?= meta/CORE_PIN
 
-.PHONY: all gen check core-pin test core-tools examples clean
+.PHONY: all gen check core-pin test core-tools examples exampleflows clean
 
 all: $(BIN) $(LINK)
 
@@ -189,6 +191,21 @@ CORE_PY = PYTHONPATH="$(abspath $(CORE))/python$${PYTHONPATH:+:$$PYTHONPATH}"
 
 examples: all core-tools
 	@$(CORE_PY) $(PYTHON) -B $(CORE)/scripts/test_examples.py --root . --build $(BUILD)
+
+## every flow under examples/ through the core's own gate (its
+## test_examples.py --flows, never a copy): copied, planned, run, held
+## to its check.py, planned idle, and rerun apart by gb repro; the
+## self-test first proves the gate can fail. --build is the core's
+## build-make, which holds gb and the core's tools, and the gate puts
+## it first on PATH; this build goes on PATH before the gate runs, so
+## this tree's tools are found behind it, and a python-backed one runs
+## its module from python/ above its binary. the examples need numpy.
+FLOW_GATE = PATH="$(abspath $(BUILD)):$$PATH" $(CORE_PY) $(PYTHON) -B \
+            $(CORE)/scripts/test_examples.py --build $(CORE)/build-make
+
+exampleflows: all core-tools
+	@$(FLOW_GATE) --self-test
+	@$(FLOW_GATE) --flows examples
 
 clean:
 	rm -rf $(BUILD)

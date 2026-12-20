@@ -16,12 +16,14 @@ version = 1
 ## CC-BY-4.0, and a file derived from another work keeps that work's
 ## licence and holder beside ours. a file's own header wins over this.
 
-## documentation: Markdown, under docs/, at the root, and the tools' index.
+## documentation: Markdown, under docs/, at the root, and the tools' and the examples' pages.
 [[annotations]]
 path = [
     "docs/**",
     "*.md",
     "tools/README.md",
+    "examples/README.md",
+    "examples/*/README.md",
 ]
 SPDX-FileCopyrightText = "2026 The gabbro authors"
 SPDX-License-Identifier = "CC-BY-4.0"

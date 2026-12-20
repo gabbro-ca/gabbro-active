@@ -1,0 +1,32 @@
+# Reproducible examples
+
+Updated 2026-12-19 17:11 MST
+
+Each directory here is a flow that makes its own synthetic data and
+carries a `check.py` that holds its outputs to a known answer. The
+core's gate runs every one of them (`make exampleflows`) and requires
+each to pass its own check and to reproduce bit for bit under
+`gb repro`, as it does the core's examples.
+
+| example | what it shows | tools |
+|---|---|---|
+| [refraction_statics](refraction_statics/README.md) | a 2-D land line's refraction statics from first breaks to the statics applied, held to the statics the line was made with (the core's issue #520) | geometry, headermath, window, fbpick, picktable, directvel, delaytime, plusminus, statics, timeshift |
+
+## Running one
+
+From a source checkout of this repository, after `make CORE=<core>`
+and the core's own `make`:
+
+```sh
+export PATH=<core>/build-make:$PWD/build:$PATH   # gb and every tool
+export PYTHONPATH=<core>/python                   # the core's package
+cd examples/refraction_statics
+gb plan --tree
+gb run
+python3 check.py
+gb repro
+gb clean --all
+```
+
+`gb clean --all` leaves the files tools write through a parameter
+that no later task reads: `parts.rsf` here. Remove it by hand.

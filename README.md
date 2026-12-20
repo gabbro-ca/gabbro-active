@@ -1,6 +1,6 @@
 # gabbro-active
 
-Updated 2026-12-19 16:50 MST
+Updated 2026-12-19 17:13 MST
 
 Active-source processing for gabbro: the near surface and refraction
 statics, as a 1.x sibling of the core,
@@ -9,22 +9,27 @@ The family's focus is passive; this sibling holds the few steps only
 active surveys need, and 1.0's promise, a passive and continuous
 processing framework, is unchanged.
 
-**Status: building, 2026-12-19.** Two tools so far: `picktable`,
-which joins the first breaks of the core's `fbpick` to the positions
-along the line as the table of picks the refraction tools read, and
-`delaytime`, the delay-time model of a refractor, moved from the core
+**Status, 2026-12-19: the chain of the core's issue #520 is here.**
+`picktable` joins the first breaks of the core's `fbpick` to the
+positions along the line; `directvel` takes the direct wave's velocity,
+`delaytime` (moved from the core) the delay times and the refractor's
+velocity, and `plusminus` checks those where reciprocal shots exist;
+`statics` gives each trace its statics to a datum, which the core's
+`timeshift` applies. [`examples/refraction_statics`](examples/refraction_statics/README.md)
+runs it end to end under the flow engine on a synthetic line and
+recovers the statics it was made with
 ([`docs/tools/`](docs/tools/index.md),
 [`docs/specs/refraction-statics-v1.md`](docs/specs/refraction-statics-v1.md)).
-The rest of issue #520's chain follows as below.
 
 ## What lives here, and what stays in the core
 
 From the core's ADR 0080 and issue #520 (refraction statics):
 
 - here: the first breaks joined to the geometry (`picktable`), the
-  delay-time model of a refractor (`delaytime`, moved from the core),
-  the direct wave's velocity, the plus-minus check, and source and
-  receiver statics to a datum;
+  direct wave's velocity (`directvel`), the delay-time model of a
+  refractor (`delaytime`, moved from the core), the plus-minus check
+  (`plusminus`), and source and receiver statics to a datum
+  (`statics`);
 - in the core: first-break picking (`fbpick`), a per-trace time shift
   from a table or a header, `geometry`, and the SEG-Y and SEG-D
   readers, since they serve passive records too.
@@ -45,6 +50,7 @@ make core-pin                               # the checkout is at the pin
 make                                        # build/gbactive, a link per tool
 make test                                   # every tool against its spec
 make examples                               # every tool.toml example
+make exampleflows                           # every flow under examples/
 ```
 
 `make CORE=<path>` takes another core checkout; `make test` says so
