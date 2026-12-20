@@ -1,6 +1,6 @@
 # Refraction statics, v1
 
-Updated 2026-12-19 16:37 MST
+Updated 2026-12-19 16:56 MST
 
 The steps of a 2-D land line from first breaks to statics applied
 (the core's issue #520 and ADR 0080). The core picks the first
@@ -98,3 +98,49 @@ of the stray picks misses by ten times more (Huber's weights bound a
 stray pick's pull without removing it: what is left is about the
 stray share times huber=); the running median against numpy exactly;
 and the sources left out and each refusal by its line.
+
+## 4. plusminus: the plus-minus check of the delay times
+
+An estimate of the delay times and the refractor's velocity that owes
+nothing to `delaytime`'s least squares, where reciprocal shots exist
+(Hagedoorn, 1959), so the model can be checked against it. The input
+is a pick table (sect. 1) of head-wave picks only, beyond the
+crossover, as `picktable` makes it with dmin=.
+
+- Positions closer than tol= metres are one position: the sources by
+  xs, the receivers by xr, and a receiver at a source's position.
+- The reciprocal time of sources A and B is A's pick at a receiver at
+  B, or B's at a receiver at A, or the mean of the two.
+- For every pair A < B with a reciprocal time T_AB, and every receiver
+  G between them with a pick from each, the plus time is t_AG + t_BG
+  - T_AB, which is twice the delay time at G, and the minus time
+  t_AG - t_BG rises along the line at twice the refractor's slowness:
+  on picks t = D(xs) + D(xr) plus the integral of the slowness from
+  xs to xr, both hold exactly, the integrals cancelling.
+- The delay at G is the median over the pairs of half the plus time.
+  V2 at G is the median over the pairs of 2 / the slope of the minus
+  time by least squares over the nwin= receivers of the pair about G
+  (odd, the window shrinking evenly at the pair's ends), zero where
+  no pair has three receivers about G.
+- The output is a row per receiver position with a pair, in the order
+  of x, n1 = 4 (x, the delay [s], V2 [m/s], the pairs),
+  `plusminus_columns="x,delay,v2,n"`, double for a double table and
+  float otherwise. With model= (`delaytime`'s output), one line on
+  stderr gives the rms and the largest difference of the delays, the
+  model's taken at each x as `delaytime` interpolates them (linear
+  between its nodes, held at its ends), and the rms difference of V2
+  in percent.
+- Refused: a table of n1 other than 4 or 3, tol= below zero, nwin=
+  not odd and 3 or more, a model= that is not n1 = 3, and no pair
+  with a reciprocal time, which names how many sources there were.
+
+**Reference case and tolerance.** Picks made by the delay-time
+equation over a line of sources at stations, with the delay and the
+refractor's velocity varying along it: the delays at every receiver
+exactly (to 1e-9 s) and V2 to 1e-9 relative where the slowness is
+linear over the window (a quadratic minus time leaves a centred
+window's slope at its middle); with noise, stray picks, shuffled rows
+and positions jittered within tol=, the tool against a numpy
+statement of the same pairing and medians, the positions and counts
+exactly, the delays to 1e-12 s and V2 to 1e-12 relative; the model=
+line against numpy; each refusal by its line.

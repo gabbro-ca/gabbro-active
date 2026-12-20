@@ -17,5 +17,6 @@
 int gb_tool_delaytime(int argc, char **argv);
 int gb_tool_directvel(int argc, char **argv);
 int gb_tool_picktable(int argc, char **argv);
+int gb_tool_plusminus(int argc, char **argv);
 
 #endif /* GB_TOOLS_DECL_H */

@@ -23,6 +23,18 @@ The log starts 2026-12-19, the day the repository was scaffolded
 
 ---
 
+### tools/plusminus/, docs/specs/refraction-statics-v1.md sect. 4
+- source:      Hagedoorn, J. G., 1959, The plus-minus method of
+               interpreting seismic refraction sections: Geophysical
+               Prospecting, 7, 158-182
+- consulted:   2026-12-19
+- by:          Aaron Girard
+- what:        the plus time of two reciprocal shots at a receiver
+               between them, twice its delay time, and the minus time,
+               whose slope along the line is twice the refractor's
+               slowness
+- copied?:     no
+
 ### tools/directvel/, docs/specs/refraction-statics-v1.md sect. 3
 - source:      Huber, P. J., 1964, Robust estimation of a location
                parameter: Annals of Mathematical Statistics, 35, 73-101
@@ -64,3 +76,4 @@ and this list to each other in ci.
 - `tools/picktable/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
 - `tools/delaytime/`: its header reads `Provenance: original work`; its tool.toml cites Hagedoorn (1959); Palmer (1986); Lawton (1989); Huber (1964).
 - `tools/directvel/`: its header reads `Provenance: original work` and `Algorithm: Huber (1964), Annals of Mathematical Statistics 35:73-101, the weights of the reweighted least squares.`; its tool.toml cites Huber (1964).
+- `tools/plusminus/`: its header reads `Provenance: original work` and `Algorithm: Hagedoorn (1959), Geophysical Prospecting 7:158-182, the plus and minus times of reciprocal shots.`; its tool.toml cites Hagedoorn (1959).
