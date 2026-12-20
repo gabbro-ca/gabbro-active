@@ -303,6 +303,80 @@ static const char *const refs_plusminus[] = {
     "Hagedoorn, J. G., 1959, The plus-minus method of interpreting seismic refraction sections: Geophysical Prospecting, 7, 158-182, doi:10.1111/j.1365-2478.1959.tb01460.x.",
 };
 
+static const gb_param params_statics[] = {
+    { "line",    "string", NULL,
+      "geometry's table of stations, whose line keys set the "
+      "positions along the line; must be given", NULL, "in" },
+    { "model",   "string", NULL,
+      "delaytime's model of the refractor; must be given", NULL, "in" },
+    { "v1",      "float",  NULL,
+      "the weathered layer's velocity, m/s; or direct=", NULL, NULL },
+    { "direct",  "string", NULL,
+      "directvel's table of V1 along the line; or v1=", NULL, "in" },
+    { "vr",      "float",  "V2 at each station",
+      "the replacement velocity, m/s", NULL, NULL },
+    { "datum",   "float",  NULL,
+      "a flat datum's elevation, metres; or fdatum=", NULL, NULL },
+    { "fdatum",  "float",  NULL,
+      "a floating datum: the length, metres, the receivers' "
+      "elevations are averaged over along the line; or datum=", NULL, NULL },
+    { "partout", "string", NULL,
+      "where to write each trace's source and receiver statics, n1 "
+      "= 2", NULL, "out" },
+};
+static const char desc_statics[] =
+    "The shift that takes each trace from its source and receiver at the\n"
+    "surface down to a datum, through the near-surface model, one value\n"
+    "per trace in the header table's order, which timeshift applies as it\n"
+    "stands (docs/specs/refraction-statics-v1.md sect. 5).\n"
+    "\n"
+    "The sources and receivers come from the input, a header table (a row\n"
+    "per key named key<k>, a column per trace) that geometry filled: sx, sy,\n"
+    "gx and gy under scalco, selev and gelev under scalel (negative\n"
+    "divides, positive multiplies). Their positions along the line are\n"
+    "taken with line=, geometry's table of stations, whose line_x0,\n"
+    "line_y0, line_ux and line_uy it reads: the frame delaytime's model\n"
+    "and the picks are in. A source below the surface (sdepth) is refused.\n"
+    "\n"
+    "At each station the delay D and the refractor's velocity V2 come from\n"
+    "model=, delaytime's output, and V1 from v1= (m/s) or direct=,\n"
+    "directvel's table, each linear between its points and held at its\n"
+    "ends. The weathered layer is h = D V1 V2 / sqrt(V2^2 - V1^2) thick, 0\n"
+    "where V2 is not above V1 (counted on stderr), and the station's\n"
+    "static to the datum Ed is -(h / V1 + (E - h - Ed) / Vr), E its\n"
+    "elevation, Vr vr= or else V2 there. The datum is flat at datum=\n"
+    "metres, or floating: the receivers' elevations averaged over fdatum=\n"
+    "metres along the line, interpolated for the sources.\n"
+    "\n"
+    "The output is the source's static plus the receiver's for each\n"
+    "trace, seconds, n1 = the traces; partout= writes the two, n1 = 2 per\n"
+    "trace. Double for a double model, float otherwise. One line on stderr\n"
+    "gives the traces and the range of the stations' statics.\n";
+static const char *const usage_statics[] = {
+    "" GB_CLI_PREFIX "statics line=st.rsf model=m.rsf v1=... | direct=v1.rsf [vr=...] datum=... | fdatum=... [partout=p.rsf] hdr.rsf shifts.rsf",
+    "" GB_CLI_PREFIX "statics line=st.rsf model=dl.rsf direct=v1.rsf vr=2000 datum=100 hdr.rsf shifts.rsf",
+};
+static const gb_input inputs_statics[] = {
+    { "hdr.rsf", "one", "int, float or double, a row per key, a column per trace",
+      "the header table geometry filled: sx, sy, gx, gy, selev, gelev, scalco and scalel by name; stdin when no file is named" },
+    { "line=st.rsf", "one", "any, its header carrying line_x0, line_y0, line_ux and line_uy",
+      "geometry's table of stations, for the line the positions are measured along" },
+    { "model=m.rsf", "one", "float or double, n1 = 3",
+      "delaytime's model: delay, v2, depth on its grid along the line" },
+    { "direct=v1.rsf", "one or none", "float or double, n1 = 5",
+      "directvel's table, V1 per source along the line, in place of v1=" },
+};
+static const gb_example examples_statics[] = {
+    { "A flat or a floating datum must be named",
+      "" GB_CLI_PREFIX "spike n1=8 n2=2 > h.rsf\n" GB_CLI_PREFIX "statics line=h.rsf model=h.rsf v1=600 h.rsf s.rsf",
+      "statics: give one of datum=, a flat datum's elevation in metres, and fdatum=, the length in metres the receivers' elevations are averaged over for a floating datum (docs/specs/refraction-statics-v1.md sect. 5)", 1,
+      NULL, NULL },
+};
+static const char *const refs_statics[] = {
+    "Lawton, D. C., 1989, Computation of refraction static corrections using first-break traveltime differences: Geophysics, 54, 1289-1296, doi:10.1190/1.1442588.",
+    "Cox, M., 1999, Static Corrections for Seismic Reflection Surveys: Society of Exploration Geophysicists, Geophysical References Series 9, doi:10.1190/1.9781560801818.",
+};
+
 #define NP(a) (int)(sizeof (a) / sizeof (a)[0])
 
 const gb_tool gb_tools[] = {
@@ -330,6 +404,12 @@ const gb_tool gb_tools[] = {
       inputs_plusminus, NP(inputs_plusminus),
       examples_plusminus, NP(examples_plusminus),
       refs_plusminus, NP(refs_plusminus), 0, gb_tool_plusminus, NULL },
+    { "statics",  "Source and receiver statics to a datum, one shift per trace, from the near-surface model.",
+      desc_statics, usage_statics, NP(usage_statics),
+      params_statics, NP(params_statics),
+      inputs_statics, NP(inputs_statics),
+      examples_statics, NP(examples_statics),
+      refs_statics, NP(refs_statics), 0, gb_tool_statics, NULL },
 };
 
 const int gb_tool_count = (int)(sizeof gb_tools / sizeof gb_tools[0]);
