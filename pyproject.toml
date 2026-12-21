@@ -24,7 +24,7 @@ build-backend = "hatchling.build"
 [project]
 name            = "gabbro-active"
 version         = "0.0.0"
-description     = "Active-source processing for gabbro: the near surface and refraction statics"
+description     = "Active-source processing for gabbro: the active steps of a land reflection line, from the near surface to the stack"
 readme          = "README.md"
 license         = "Apache-2.0"
 requires-python = ">=3.11"

@@ -1,13 +1,16 @@
 # gabbro-active
 
-Updated 2026-12-19 17:13 MST
+Updated 2026-12-21 12:32 MST
 
-Active-source processing for gabbro: the near surface and refraction
-statics, as a 1.x sibling of the core,
-[gabbro](https://github.com/gabbro-ca/gabbro) (the core's ADR 0080).
-The family's focus is passive; this sibling holds the few steps only
-active surveys need, and 1.0's promise, a passive and continuous
-processing framework, is unchanged.
+Active-source processing for gabbro, as a 1.x sibling of the core,
+[gabbro](https://github.com/gabbro-ca/gabbro): the steps of a 2-D land
+reflection line that only active surveys need, from the near surface
+and its statics to the stack, migration and imaging excepted (the
+core's ADR 0080, widened by ADR 0082). The family's focus is passive,
+and the passive products drive this sibling where they can: the
+near-surface model and the measured dispersion of the surface waves
+are inputs to its statics and its ground-roll attenuation. 1.0's
+promise, a passive and continuous processing framework, is unchanged.
 
 **Status, 2026-12-19: the chain of the core's issue #520 is here.**
 `picktable` joins the first breaks of the core's `fbpick` to the
@@ -23,16 +26,28 @@ recovers the statics it was made with
 
 ## What lives here, and what stays in the core
 
-From the core's ADR 0080 and issue #520 (refraction statics):
+From the core's ADR 0080 and ADR 0082:
 
-- here: the first breaks joined to the geometry (`picktable`), the
-  direct wave's velocity (`directvel`), the delay-time model of a
-  refractor (`delaytime`, moved from the core), the plus-minus check
-  (`plusminus`), and source and receiver statics to a datum
-  (`statics`);
+- here, built: the refraction statics of the core's issue #520, from
+  the first breaks joined to the geometry (`picktable`) and the
+  direct wave's velocity (`directvel`), through the delay-time model
+  of a refractor (`delaytime`, moved from the core) and the
+  plus-minus check (`plusminus`), to source and receiver statics to a
+  datum (`statics`);
+- here, as a line needs them: surface-consistent residual statics
+  (issue #7), ground-roll attenuation, surface-consistent
+  deconvolution and amplitude correction, CMP binning of a crooked
+  line's traces, dip moveout, and the other steps of a land
+  reflection line that only active surveys need (a midpoint tool for
+  station-pair data would be a different tool, with its own name and
+  parameters, placed by the core's ADR 0080 rule);
 - in the core: first-break picking (`fbpick`), a per-trace time shift
-  from a table or a header, `geometry`, and the SEG-Y and SEG-D
-  readers, since they serve passive records too.
+  from a table or a header (`timeshift`), `geometry`, the SEG-Y and
+  SEG-D readers, and the tools a stack is made with (`sort`,
+  `mutter`, `nmo`, `velan`, `stack`, `deco`, `agc`), since they serve
+  passive records too;
+- in [gabbro-image](https://github.com/gabbro-ca/gabbro-image): every
+  migration and imaging tool, post-stack time migration included.
 
 ## Building
 
