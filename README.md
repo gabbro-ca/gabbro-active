@@ -1,6 +1,6 @@
 # gabbro-active
 
-Updated 2026-12-21 12:32 MST
+Updated 2026-12-27 15:29 MST
 
 Active-source processing for gabbro, as a 1.x sibling of the core,
 [gabbro](https://github.com/gabbro-ca/gabbro): the steps of a 2-D land
@@ -24,6 +24,11 @@ recovers the statics it was made with
 ([`docs/tools/`](docs/tools/index.md),
 [`docs/specs/refraction-statics-v1.md`](docs/specs/refraction-statics-v1.md)).
 
+`fbtomo` inverts first breaks for a section of P velocity along the
+line, blank where the picks do not support it
+([`docs/specs/first-arrival-tomography-v1.md`](docs/specs/first-arrival-tomography-v1.md),
+[`examples/first_arrival_tomography`](examples/first_arrival_tomography/README.md)).
+
 ## What lives here, and what stays in the core
 
 From the core's ADR 0080 and ADR 0082:
@@ -34,6 +39,8 @@ From the core's ADR 0080 and ADR 0082:
   of a refractor (`delaytime`, moved from the core) and the
   plus-minus check (`plusminus`), to source and receiver statics to a
   datum (`statics`);
+- here, built: first-arrival traveltime tomography (`fbtomo`), a
+  section of P velocity from the same picks;
 - here, as a line needs them: surface-consistent residual statics
   (issue #7), ground-roll attenuation, surface-consistent
   deconvolution and amplitude correction, CMP binning of a crooked

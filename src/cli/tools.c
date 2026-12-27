@@ -177,6 +177,161 @@ static const char *const refs_directvel[] = {
     "Huber, P. J., 1964, Robust estimation of a location parameter: Annals of Mathematical Statistics, 35, 73-101, doi:10.1214/aoms/1177703732.",
 };
 
+static const gb_param params_fbtomo[] = {
+    { "topo",      "string", NULL,
+      "the surface; flat at elevation 0 without it", NULL, "in" },
+    { "dx",        "float",  "0",
+      "cell width, m; 0 takes half the median receiver spacing", NULL, NULL },
+    { "dz",        "float",  "0",
+      "cell height, m; 0 takes dx=", NULL, NULL },
+    { "zmax",      "float",  "0",
+      "depth of the grid below the highest surface point, m; 0 "
+      "takes a third of the greatest distance plus the relief", NULL, NULL },
+    { "star",      "int",    "5",
+      "a ray's edges reach this many cells, 1 to 10", NULL, NULL },
+    { "sigma",     "float",  "0.002",
+      "the picks' standard error, s", NULL, NULL },
+    { "huber",     "float",  "1.5",
+      "Huber's corner, in sigma", NULL, NULL },
+    { "v0",        "float",  "0",
+      "the gradient start's velocity at the surface, m/s; 0 fits it", NULL, NULL },
+    { "grad",      "float",  "0",
+      "the gradient start's increase with depth, 1/s; 0 fits it", NULL, NULL },
+    { "start",     "string", NULL,
+      "a start model of Vp, in place of the gradient", NULL, "in" },
+    { "refractor", "string", NULL,
+      "delaytime's model, in place of the gradient; needs v1=", NULL, "in" },
+    { "v1",        "float",  "0",
+      "the velocity above refractor=, m/s", NULL, NULL },
+    { "choose",    "enum",   "lcurve",
+      "the weight: the L-curve's corner, or the smoothest with chi "
+      "squared at most 1", "lcurve,chi", NULL },
+    { "lambda",    "float",  "0",
+      "one smoothing weight, relative; 0 runs the ladder", NULL, NULL },
+    { "nlambda",   "int",    "8",
+      "the ladder's rungs, 3 or more", NULL, NULL },
+    { "lmax",      "float",  "10",
+      "the ladder's smoothest weight, relative", NULL, NULL },
+    { "lmin",      "float",  "0.1",
+      "the ladder's roughest weight, relative", NULL, NULL },
+    { "niter",     "int",    "10",
+      "Gauss-Newton steps at each weight; 0 predicts the start's "
+      "times", NULL, NULL },
+    { "hratio",    "float",  "3",
+      "the weight of horizontal differences over vertical ones", NULL, NULL },
+    { "damp",      "float",  "0.01",
+      "the pull to the start model, relative", NULL, NULL },
+    { "vmin",      "float",  "100",    "the least velocity, m/s", NULL, NULL },
+    { "vmax",      "float",  "8000",
+      "the greatest velocity, m/s", NULL, NULL },
+    { "minhit",    "int",    "3",
+      "the rays a supported cell needs", NULL, NULL },
+    { "maxspread", "float",  "0.1",
+      "the greatest relative spread of a supported cell", NULL, NULL },
+    { "agree",     "string", NULL,
+      "a full= section from another start; cells that differ from "
+      "it are not reported", NULL, "in" },
+    { "maxdiff",   "float",  "0.2",
+      "the greatest relative difference from agree= of a supported "
+      "cell", NULL, NULL },
+    { "ensemble",  "bool",   "y",
+      "run the six further inversions that measure the spread; n "
+      "tests the rays alone", NULL, NULL },
+    { "full",      "string", NULL,
+      "every cell unmasked, a start model for FWI", NULL, "out" },
+    { "cover",     "string", NULL,
+      "the picks with a ray through each cell", NULL, "out" },
+    { "spread",    "string", NULL,
+      "the relative spread of each cell", NULL, "out" },
+    { "startout",  "string", NULL,     "the start model", NULL, "out" },
+    { "pred",      "string", NULL,
+      "per pick: xs, xr, the time, the predicted time and the "
+      "residual", NULL, "out" },
+    { "lcurve",    "string", NULL,
+      "per rung: the relative weight, the rms residual (s) and the "
+      "roughness", NULL, "out" },
+    { "jvscells",  "string", NULL,     "jointvs' cells table", NULL, "in" },
+    { "jvsdepth",  "string", "",
+      "depths below the surface for jvsout=, m, a comma list", NULL, NULL },
+    { "jvswin",    "float",  "0",
+      "half the depth window of a row, m; default 2 dz", NULL, NULL },
+    { "jvsx",      "float",  "0",
+      "half the width of a row's window along the line, m; default "
+      "5 dx", NULL, NULL },
+    { "jvsout",    "string", NULL,
+      "rows of type 4 (P refraction) for jointvs", NULL, "out" },
+};
+static const char desc_fbtomo[] =
+    "A 2-D section of P velocity from the first breaks of a line of shots\n"
+    "(docs/specs/first-arrival-tomography-v1.md). The input is the pick\n"
+    "table picktable makes, a row per pick of n1 = 4 (xs, xr, the\n"
+    "distance, the time) or 3, metres and seconds. topo= gives the surface,\n"
+    "a table n1 = 2 (position along the line, elevation) or a geometry\n"
+    "station table; without it the line is flat.\n"
+    "\n"
+    "Rays are shortest paths on a grid of constant cells (Moser, 1991), so\n"
+    "they bend and travel along refractors. The inversion is regularized\n"
+    "Gauss-Newton in ln slowness, each step by LSQR, the smoothing acting\n"
+    "on the departure from the start model and outlying picks held down by\n"
+    "Huber's weights. The weight is taken at the corner of the L-curve\n"
+    "(Hansen, 1992), or with choose=chi as the smoothest model that fits\n"
+    "within sigma=. The start model is a velocity rising linearly with\n"
+    "depth, fitted to the picks, unless start= or refractor= names one.\n"
+    "\n"
+    "The output is Vp in m/s, n1 = depth below the highest surface point,\n"
+    "n2 = position along the line, top_elevation in the header. It is 0,\n"
+    "no data, in every cell that fewer than minhit= rays cross or whose\n"
+    "velocity spreads by more than maxspread= over seven inversions from\n"
+    "scaled start models and weights. full= writes every cell unmasked, a\n"
+    "start model for full-waveform inversion and not a result.\n"
+    "\n"
+    "With refractor= or a layered start= the L-curve often has no clear\n"
+    "corner; where sigma= is measured, choose=chi is the steadier choice.\n"
+    "\n"
+    "The spread sees one family of start models. The velocity at and under\n"
+    "a refractor depends on which family: from a gradient it is smeared,\n"
+    "from a layered start it follows the layers. agree= takes the full=\n"
+    "section of a second run from the other start and blanks every cell the\n"
+    "two differ on by more than maxdiff=. A\n"
+    "low-velocity zone beneath faster material is not recovered from first\n"
+    "arrivals.\n";
+static const char *const usage_fbtomo[] = {
+    "" GB_CLI_PREFIX "fbtomo [topo=surf.rsf] [dx=] [zmax=] [full=fwi.rsf] [pred=pred.rsf] picks.rsf vp.rsf",
+    "" GB_CLI_PREFIX "fbtomo refractor=m.rsf v1= picks.rsf vp.rsf",
+    "" GB_CLI_PREFIX "fbtomo niter=0 start=model.rsf pred=pred.rsf picks.rsf v.rsf",
+    "" GB_CLI_PREFIX "fbtomo jvscells=cells.rsf jvsdepth=5,10 jvsout=refr.rsf picks.rsf vp.rsf",
+};
+static const gb_input inputs_fbtomo[] = {
+    { "picks.rsf", "one", "float or double, n1 = 4 or 3",
+      "the first breaks: xs, xr, the distance and the time, or xs, xr and the time, one per index of axis 2; stdin when no file is named" },
+    { "topo=surf.rsf", "one or none", "float or double, n1 = 2 or 6",
+      "the surface: position and elevation, or a geometry station table (its s and z)" },
+    { "start=model.rsf", "one or none", "float or double, depth by distance",
+      "a start model of Vp, m/s, on its own axes" },
+    { "refractor=m.rsf", "one or none", "float or double, n1 = 3",
+      "delaytime's model, the two-layer start under v1=" },
+    { "agree=other.rsf", "one or none", "float or double, depth by distance",
+      "the full= section of a run from another start, on this grid" },
+    { "jvscells=cells.rsf", "one or none", "float or double, n1 = 5",
+      "jointvs' cells table, for jvsout=" },
+};
+static const gb_example examples_fbtomo[] = {
+    { "Exact times of 1000 m/s on a flat line of eleven stations are fitted, and the rays' cells hold 1000 m/s",
+      "" GB_CLI_PREFIX "math n1=1 n2=22 d2=1 result=\"floor(x2/11)*10\" > xs.rsf\n" GB_CLI_PREFIX "math n1=1 n2=22 d2=1 result=\"x2-11*floor(x2/11)\" > xr.rsf\n" GB_CLI_PREFIX "math xs=xs.rsf xr=xr.rsf result=\"abs(xr-xs)\" < xs.rsf > d.rsf\n" GB_CLI_PREFIX "math xs=xs.rsf xr=xr.rsf result=\"abs(xr-xs)/1000\" < xs.rsf > t.rsf\n" GB_CLI_PREFIX "cat axis=1 xs.rsf xr.rsf d.rsf t.rsf > p.rsf\n" GB_CLI_PREFIX "fbtomo v0=1000 grad=0.01 ensemble=n \\\n    p.rsf vp.rsf 2>/dev/null\n" GB_CLI_PREFIX "window n1=1 n2=3 f2=2 vp.rsf > w.rsf\n" GB_CLI_PREFIX "math result=\"floor(input+0.5)\" < w.rsf | " GB_CLI_PREFIX "disfil",
+      "0:          1000         1000         1000", 0,
+      NULL, NULL },
+    { "A refractor start without the velocity above it is refused",
+      "" GB_CLI_PREFIX "math n1=3 n2=4 result=\"1+x1\" > p.rsf\n" GB_CLI_PREFIX "fbtomo refractor=p.rsf p.rsf vp.rsf",
+      "fbtomo: refractor= is delaytime's model and needs v1=, the velocity above it, m/s (docs/specs/first-arrival-tomography-v1.md)", 1,
+      NULL, NULL },
+};
+static const char *const refs_fbtomo[] = {
+    "Moser, T. J., 1991, Shortest path calculation of seismic rays: Geophysics, 56, 59-67, doi:10.1190/1.1442958.",
+    "Paige, C. C., and Saunders, M. A., 1982, LSQR: an algorithm for sparse linear equations and sparse least squares: ACM Transactions on Mathematical Software, 8, 43-71.",
+    "Hansen, P. C., 1992, Analysis of discrete ill-posed problems by means of the L-curve: SIAM Review, 34, 561-580, doi:10.1137/1034115.",
+    "Huber, P. J., 1964, Robust estimation of a location parameter: Annals of Mathematical Statistics, 35, 73-101, doi:10.1214/aoms/1177703732.",
+};
+
 static const gb_param params_picktable[] = {
     { "xs",   "string", NULL,
       "the sources' positions along the line, metres, one per "
@@ -392,6 +547,12 @@ const gb_tool gb_tools[] = {
       inputs_directvel, NP(inputs_directvel),
       examples_directvel, NP(examples_directvel),
       refs_directvel, NP(refs_directvel), 0, gb_tool_directvel, NULL },
+    { "fbtomo",   "First-arrival traveltime tomography: a Vp section from first breaks, blank where the picks do not support it.",
+      desc_fbtomo, usage_fbtomo, NP(usage_fbtomo),
+      params_fbtomo, NP(params_fbtomo),
+      inputs_fbtomo, NP(inputs_fbtomo),
+      examples_fbtomo, NP(examples_fbtomo),
+      refs_fbtomo, NP(refs_fbtomo), 0, gb_tool_fbtomo, NULL },
     { "picktable","First breaks joined to the source and receiver positions, as a table of picks.",
       desc_picktable, usage_picktable, NP(usage_picktable),
       params_picktable, NP(params_picktable),

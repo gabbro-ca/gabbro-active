@@ -1,6 +1,6 @@
 # Reproducible examples
 
-Updated 2026-12-19 17:11 MST
+Updated 2026-12-27 15:27 MST
 
 Each directory here is a flow that makes its own synthetic data and
 carries a `check.py` that holds its outputs to a known answer. The
@@ -11,6 +11,7 @@ each to pass its own check and to reproduce bit for bit under
 | example | what it shows | tools |
 |---|---|---|
 | [refraction_statics](refraction_statics/README.md) | a 2-D land line's refraction statics from first breaks to the statics applied, held to the statics the line was made with (the core's issue #520) | geometry, headermath, window, fbpick, picktable, directvel, delaytime, plusminus, statics, timeshift |
+| [first_arrival_tomography](first_arrival_tomography/README.md) | a Vp section from first breaks over a refractor and two slow zones, from two start models, with the unsupported cells blank | delaytime, fbtomo |
 
 ## Running one
 
@@ -20,7 +21,7 @@ and the core's own `make`:
 ```sh
 export PATH=<core>/build-make:$PWD/build:$PATH   # gb and every tool
 export PYTHONPATH=<core>/python                   # the core's package
-cd examples/refraction_statics
+cd examples/refraction_statics   # or examples/first_arrival_tomography
 gb plan --tree
 gb run
 python3 check.py

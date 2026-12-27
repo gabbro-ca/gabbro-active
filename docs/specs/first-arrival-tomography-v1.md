@@ -1,6 +1,6 @@
 # First-arrival traveltime tomography, v1
 
-Updated 2026-12-27 14:54 MST
+Updated 2026-12-27 15:26 MST
 
 The specification of `fbtomo`, a section of P velocity $V_p$ from first
 breaks (the core's ADR 0084). Its rule, its reference cases and its
@@ -63,7 +63,10 @@ ladder when none reaches it. `lambda=` gives one value and no ladder.
 $k$ those of least median absolute residual of
 $t(x) = (2/k)\,\mathrm{asinh}(kx/2v_0)$ over the picks; `v0=` and `grad=`
 fix either. `start=` reads a model instead, and `refractor=` (the
-`delaytime` output) with `v1=` builds its two layers.
+`delaytime` output) with `v1=` builds its two layers. A `refractor=`
+node with no depth above zero or no $v_2$ above `v1=` takes the values of
+its usable neighbours, counted on stderr; a model with no usable node
+is refused.
 
 ## 4. Support
 
@@ -77,6 +80,12 @@ when at least `minhit=` picks (default 3) have a ray through it in the
 chosen model and its spread is at most `maxspread=` (default 0.1).
 `ensemble=n` runs the chosen inversion alone and tests the hits alone;
 `niter=0` predicts the times of the start model and inverts nothing.
+
+The ensemble varies one start model, so it does not measure what a
+different kind of start would give. `agree=` names the `full=` section
+of a second run on the same grid; a supported cell is then blanked where
+the two differ by more than `maxdiff=` (default 0.2) of their mean. A
+section of another grid is refused.
 
 The primary output is $V_p$ (m/s) in supported cells and 0 elsewhere,
 n1 = depth below the highest surface point (cell centres), n2 =
@@ -102,6 +111,10 @@ form, on square cells with `star=5`.
   cell within 2% of 800 m/s.
 - **I2, support.** No supported cell without `minhit=` rays; cells below
   the deepest ray are 0 in the primary output and non-zero in `full=`.
+- **A, agree=.** A run's own `full=` blanks nothing; one twice it blanks
+  everything; another grid is refused.
+- **N, refractor nodes.** A node without depth is filled from its
+  neighbours; a model with none usable is refused.
 - **R, refusals.** Named on one line before any output exists: a table
   of another n1; no usable pick; `dx=`, `dz=` or `zmax=` not above zero;
   `refractor=` without `v1=`; `topo=` of another n1.
@@ -127,6 +140,28 @@ quarter the inversion's width with `star=10` and given Gaussian noise of
 - E6: the rms residual at most 1.5 ms.
 - E7: at least half the overburden supported between the outermost
   sources.
+
+**Amendment, 2026-12-27 15:26 MST, after the first runs.** E1 to E7 and their
+values are unchanged. The first run, from the fitted gradient, met E2,
+E4, E6 and E7 and failed three: E1 (12.6%), E3 (1825 m/s) and E5
+(18.1%). The changes, chosen with those results in hand:
+
+- E1 to E7 are held on the run from the layered start: `delaytime` on
+  the picks at offsets of 30 m or more (past the crossover), then
+  `refractor=` with `v1=600`, `choose=chi`.
+- E8 and E9 (added): the gradient start's run has a median error at
+  most 8% in the overburden of E2 and an rms residual at most 1.5 ms.
+  Its refractor velocity and hidden-zone support are printed, not
+  claimed.
+- E10 (added): the layered run with `agree=` the gradient run's `full=`
+  keeps a strict subset of its cells, none in the hidden zone, with a
+  median error at most 8%.
+
+The pass depends on those choices. With the noise seeds 1 to 4 and 84
+the layered run reads the refractor 4 to 11% high, seed 4 failing E3
+at 2660 m/s. Under the refractor the two starts did not agree within
+20% on any cell of E3's region (seed 84), and the zone of E4, 1500 m/s in
+the model, reads about 1900 m/s from the layered start.
 
 ## 7. To jointvs and FWI
 

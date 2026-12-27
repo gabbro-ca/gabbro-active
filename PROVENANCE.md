@@ -79,6 +79,24 @@ The log starts 2026-12-19, the day the repository was scaffolded
 - copied?:     no; the module, tool.toml and tests moved from the core
                unchanged but for the package they import from
 
+### tools/fbtomo/, docs/specs/first-arrival-tomography-v1.md
+
+Added 2026-12-27 15:29 MST.
+
+- source:      Moser, T. J., 1991, Shortest path calculation of seismic
+               rays: Geophysics, 56, 59-67; Paige, C. C., and Saunders,
+               M. A., 1982, LSQR: ACM Transactions on Mathematical
+               Software, 8, 43-71; Hansen, P. C., 1992, SIAM Review, 34,
+               561-580; Huber, P. J., 1964, Annals of Mathematical
+               Statistics, 35, 73-101
+- consulted:   2026-12-27
+- by:          Aaron Girard
+- what:        rays as shortest paths on a grid of cells; regularized
+               least-squares traveltime tomography solved by LSQR; the
+               L-curve's corner; Huber's weights on the residuals. The
+               support rule, the ensemble and agree= are the spec's own
+- copied?:     no
+
 ## The tools, by their headers
 
 Added 2026-12-19 16:36 MST, after the core's list of the same name (the core's
@@ -93,3 +111,4 @@ and this list to each other in ci.
 - `tools/directvel/`: its header reads `Provenance: original work` and `Algorithm: Huber (1964), Annals of Mathematical Statistics 35:73-101, the weights of the reweighted least squares.`; its tool.toml cites Huber (1964).
 - `tools/plusminus/`: its header reads `Provenance: original work` and `Algorithm: Hagedoorn (1959), Geophysical Prospecting 7:158-182, the plus and minus times of reciprocal shots.`; its tool.toml cites Hagedoorn (1959).
 - `tools/statics/`: its header reads `Provenance: original work` and `Algorithm: Lawton (1989), Geophysics 54:1289-1296, and Cox (1999), Static Corrections for Seismic Reflection Surveys, SEG: the weathered layer's thickness from its delay time and the static to a datum through it.`; its tool.toml cites Lawton (1989); Cox (1999).
+- `tools/fbtomo/`: its header reads `Provenance: implements a published method, see docs/specs/first-arrival-tomography-v1.md` and `Algorithm: Moser (1991), shortest paths on a grid; Paige and Saunders (1982), LSQR.` and `Algorithm: Paige and Saunders (1982), LSQR; Huber (1964), weights by iterative reweighting.` and `Algorithm: Moser (1991), shortest-path rays in a regularized traveltime tomography; Hansen (1992), the corner of the L-curve.` and `Algorithm: Moser (1991), the shortest-path method.`; its tool.toml cites Moser (1991); Paige (1982); Hansen (1992); Huber (1964).

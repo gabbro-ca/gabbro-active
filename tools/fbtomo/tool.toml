@@ -1,0 +1,350 @@
+# the fbtomo tool: first-arrival traveltime tomography, a Vp section from first breaks, blank where unsupported.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, December 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: implements a published method, see docs/specs/first-arrival-tomography-v1.md
+
+name    = "fbtomo"
+summary = "First-arrival traveltime tomography: a Vp section from first breaks, blank where the picks do not support it."
+
+usage = [
+    "{gb}fbtomo [topo=surf.rsf] [dx=] [zmax=] [full=fwi.rsf] [pred=pred.rsf] picks.rsf vp.rsf",
+    "{gb}fbtomo refractor=m.rsf v1= picks.rsf vp.rsf",
+    "{gb}fbtomo niter=0 start=model.rsf pred=pred.rsf picks.rsf v.rsf",
+    "{gb}fbtomo jvscells=cells.rsf jvsdepth=5,10 jvsout=refr.rsf picks.rsf vp.rsf",
+]
+
+description = """
+A 2-D section of P velocity from the first breaks of a line of shots
+(docs/specs/first-arrival-tomography-v1.md). The input is the pick
+table picktable makes, a row per pick of n1 = 4 (xs, xr, the
+distance, the time) or 3, metres and seconds. topo= gives the surface,
+a table n1 = 2 (position along the line, elevation) or a geometry
+station table; without it the line is flat.
+
+Rays are shortest paths on a grid of constant cells (Moser, 1991), so
+they bend and travel along refractors. The inversion is regularized
+Gauss-Newton in ln slowness, each step by LSQR, the smoothing acting
+on the departure from the start model and outlying picks held down by
+Huber's weights. The weight is taken at the corner of the L-curve
+(Hansen, 1992), or with choose=chi as the smoothest model that fits
+within sigma=. The start model is a velocity rising linearly with
+depth, fitted to the picks, unless start= or refractor= names one.
+
+The output is Vp in m/s, n1 = depth below the highest surface point,
+n2 = position along the line, top_elevation in the header. It is 0,
+no data, in every cell that fewer than minhit= rays cross or whose
+velocity spreads by more than maxspread= over seven inversions from
+scaled start models and weights. full= writes every cell unmasked, a
+start model for full-waveform inversion and not a result.
+
+With refractor= or a layered start= the L-curve often has no clear
+corner; where sigma= is measured, choose=chi is the steadier choice.
+
+The spread sees one family of start models. The velocity at and under
+a refractor depends on which family: from a gradient it is smeared,
+from a layered start it follows the layers. agree= takes the full=
+section of a second run from the other start and blanks every cell the
+two differ on by more than maxdiff=. A
+low-velocity zone beneath faster material is not recovered from first
+arrivals.
+"""
+
+references = [
+    "Moser, T. J., 1991, Shortest path calculation of seismic rays: Geophysics, 56, 59-67, doi:10.1190/1.1442958.",
+    "Paige, C. C., and Saunders, M. A., 1982, LSQR: an algorithm for sparse linear equations and sparse least squares: ACM Transactions on Mathematical Software, 8, 43-71.",
+    "Hansen, P. C., 1992, Analysis of discrete ill-posed problems by means of the L-curve: SIAM Review, 34, 561-580, doi:10.1137/1034115.",
+    "Huber, P. J., 1964, Robust estimation of a location parameter: Annals of Mathematical Statistics, 35, 73-101, doi:10.1214/aoms/1177703732.",
+]
+
+[[input]]
+name   = "picks.rsf"
+count  = "one"
+format = "float or double, n1 = 4 or 3"
+doc    = "the first breaks: xs, xr, the distance and the time, or xs, xr and the time, one per index of axis 2; stdin when no file is named"
+
+[[input]]
+name   = "topo=surf.rsf"
+count  = "one or none"
+format = "float or double, n1 = 2 or 6"
+doc    = "the surface: position and elevation, or a geometry station table (its s and z)"
+
+[[input]]
+name   = "start=model.rsf"
+count  = "one or none"
+format = "float or double, depth by distance"
+doc    = "a start model of Vp, m/s, on its own axes"
+
+[[input]]
+name   = "refractor=m.rsf"
+count  = "one or none"
+format = "float or double, n1 = 3"
+doc    = "delaytime's model, the two-layer start under v1="
+
+[[input]]
+name   = "agree=other.rsf"
+count  = "one or none"
+format = "float or double, depth by distance"
+doc    = "the full= section of a run from another start, on this grid"
+
+[[input]]
+name   = "jvscells=cells.rsf"
+count  = "one or none"
+format = "float or double, n1 = 5"
+doc    = "jointvs' cells table, for jvsout="
+
+[[example]]
+title   = "Exact times of 1000 m/s on a flat line of eleven stations are fitted, and the rays' cells hold 1000 m/s"
+cmd     = '''
+{gb}math n1=1 n2=22 d2=1 result="floor(x2/11)*10" > xs.rsf
+{gb}math n1=1 n2=22 d2=1 result="x2-11*floor(x2/11)" > xr.rsf
+{gb}math xs=xs.rsf xr=xr.rsf result="abs(xr-xs)" < xs.rsf > d.rsf
+{gb}math xs=xs.rsf xr=xr.rsf result="abs(xr-xs)/1000" < xs.rsf > t.rsf
+{gb}cat axis=1 xs.rsf xr.rsf d.rsf t.rsf > p.rsf
+{gb}fbtomo v0=1000 grad=0.01 ensemble=n \
+    p.rsf vp.rsf 2>/dev/null
+{gb}window n1=1 n2=3 f2=2 vp.rsf > w.rsf
+{gb}math result="floor(input+0.5)" < w.rsf | {gb}disfil'''
+expect  = "0:          1000         1000         1000"
+
+[[example]]
+title   = "A refractor start without the velocity above it is refused"
+cmd     = '''
+{gb}math n1=3 n2=4 result="1+x1" > p.rsf
+{gb}fbtomo refractor=p.rsf p.rsf vp.rsf'''
+expect  = "fbtomo: refractor= is delaytime's model and needs v1=, the velocity above it, m/s (docs/specs/first-arrival-tomography-v1.md)"
+refuses = true
+
+[[param]]
+name = "topo"
+type = "string"
+file = "in"
+doc  = "the surface; flat at elevation 0 without it"
+
+[[param]]
+name    = "dx"
+type    = "float"
+default = "0"
+doc     = "cell width, m; 0 takes half the median receiver spacing"
+
+[[param]]
+name    = "dz"
+type    = "float"
+default = "0"
+doc     = "cell height, m; 0 takes dx="
+
+[[param]]
+name    = "zmax"
+type    = "float"
+default = "0"
+doc     = "depth of the grid below the highest surface point, m; 0 takes a third of the greatest distance plus the relief"
+
+[[param]]
+name    = "star"
+type    = "int"
+default = "5"
+doc     = "a ray's edges reach this many cells, 1 to 10"
+
+[[param]]
+name    = "sigma"
+type    = "float"
+default = "0.002"
+doc     = "the picks' standard error, s"
+
+[[param]]
+name    = "huber"
+type    = "float"
+default = "1.5"
+doc     = "Huber's corner, in sigma"
+
+[[param]]
+name    = "v0"
+type    = "float"
+default = "0"
+doc     = "the gradient start's velocity at the surface, m/s; 0 fits it"
+
+[[param]]
+name    = "grad"
+type    = "float"
+default = "0"
+doc     = "the gradient start's increase with depth, 1/s; 0 fits it"
+
+[[param]]
+name = "start"
+type = "string"
+file = "in"
+doc  = "a start model of Vp, in place of the gradient"
+
+[[param]]
+name = "refractor"
+type = "string"
+file = "in"
+doc  = "delaytime's model, in place of the gradient; needs v1="
+
+[[param]]
+name    = "v1"
+type    = "float"
+default = "0"
+doc     = "the velocity above refractor=, m/s"
+
+[[param]]
+name    = "choose"
+type    = "enum"
+default = "lcurve"
+choices = ["lcurve", "chi"]
+doc     = "the weight: the L-curve's corner, or the smoothest with chi squared at most 1"
+
+[[param]]
+name    = "lambda"
+type    = "float"
+default = "0"
+doc     = "one smoothing weight, relative; 0 runs the ladder"
+
+[[param]]
+name    = "nlambda"
+type    = "int"
+default = "8"
+doc     = "the ladder's rungs, 3 or more"
+
+[[param]]
+name    = "lmax"
+type    = "float"
+default = "10"
+doc     = "the ladder's smoothest weight, relative"
+
+[[param]]
+name    = "lmin"
+type    = "float"
+default = "0.1"
+doc     = "the ladder's roughest weight, relative"
+
+[[param]]
+name    = "niter"
+type    = "int"
+default = "10"
+doc     = "Gauss-Newton steps at each weight; 0 predicts the start's times"
+
+[[param]]
+name    = "hratio"
+type    = "float"
+default = "3"
+doc     = "the weight of horizontal differences over vertical ones"
+
+[[param]]
+name    = "damp"
+type    = "float"
+default = "0.01"
+doc     = "the pull to the start model, relative"
+
+[[param]]
+name    = "vmin"
+type    = "float"
+default = "100"
+doc     = "the least velocity, m/s"
+
+[[param]]
+name    = "vmax"
+type    = "float"
+default = "8000"
+doc     = "the greatest velocity, m/s"
+
+[[param]]
+name    = "minhit"
+type    = "int"
+default = "3"
+doc     = "the rays a supported cell needs"
+
+[[param]]
+name    = "maxspread"
+type    = "float"
+default = "0.1"
+doc     = "the greatest relative spread of a supported cell"
+
+[[param]]
+name = "agree"
+type = "string"
+file = "in"
+doc  = "a full= section from another start; cells that differ from it are not reported"
+
+[[param]]
+name    = "maxdiff"
+type    = "float"
+default = "0.2"
+doc     = "the greatest relative difference from agree= of a supported cell"
+
+[[param]]
+name    = "ensemble"
+type    = "bool"
+default = "y"
+doc     = "run the six further inversions that measure the spread; n tests the rays alone"
+
+[[param]]
+name = "full"
+type = "string"
+file = "out"
+doc  = "every cell unmasked, a start model for FWI"
+
+[[param]]
+name = "cover"
+type = "string"
+file = "out"
+doc  = "the picks with a ray through each cell"
+
+[[param]]
+name = "spread"
+type = "string"
+file = "out"
+doc  = "the relative spread of each cell"
+
+[[param]]
+name = "startout"
+type = "string"
+file = "out"
+doc  = "the start model"
+
+[[param]]
+name = "pred"
+type = "string"
+file = "out"
+doc  = "per pick: xs, xr, the time, the predicted time and the residual"
+
+[[param]]
+name = "lcurve"
+type = "string"
+file = "out"
+doc  = "per rung: the relative weight, the rms residual (s) and the roughness"
+
+[[param]]
+name = "jvscells"
+type = "string"
+file = "in"
+doc  = "jointvs' cells table"
+
+[[param]]
+name    = "jvsdepth"
+type    = "string"
+default = ""
+doc     = "depths below the surface for jvsout=, m, a comma list"
+
+[[param]]
+name    = "jvswin"
+type    = "float"
+default = "0"
+doc     = "half the depth window of a row, m; default 2 dz"
+
+[[param]]
+name    = "jvsx"
+type    = "float"
+default = "0"
+doc     = "half the width of a row's window along the line, m; default 5 dx"
+
+[[param]]
+name = "jvsout"
+type = "string"
+file = "out"
+doc  = "rows of type 4 (P refraction) for jointvs"

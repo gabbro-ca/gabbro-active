@@ -28,6 +28,7 @@ says it prints (`make examples`).
 |---|---|
 | [gbdelaytime](delaytime.md) | A refractor's delay times and velocity along a line from head-wave picks, by regularised least squares. |
 | [gbdirectvel](directvel.md) | The direct wave's velocity per source and along the line, from near-offset first breaks. |
+| [gbfbtomo](fbtomo.md) | First-arrival traveltime tomography: a Vp section from first breaks, blank where the picks do not support it. |
 | [gbpicktable](picktable.md) | First breaks joined to the source and receiver positions, as a table of picks. |
 | [gbplusminus](plusminus.md) | Delay times and the refractor's velocity by the plus-minus method, where reciprocal shots exist. |
 | [gbstatics](statics.md) | Source and receiver statics to a datum, one shift per trace, from the near-surface model. |
