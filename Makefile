@@ -73,6 +73,77 @@ endif
 CFLAGS += $(CSTD) $(OPT) $(WARN)
 LDLIBS += -lm
 
+## openmp when the compiler has it (gcc; clang with libomp), the
+## core's probe: the tomography tools run their sources in parallel,
+## the same bytes at any thread count. code guards its pragmas with
+## #ifdef _OPENMP, so without it the same code runs on one thread.
+## OPENMP=n turns it off.
+##
+## apple's clang refuses -fopenmp, and compiles the same pragmas under
+## -Xpreprocessor -fopenmp against homebrew's libomp (brew install
+## libomp). so on a mac, when the plain flag fails, the probe looks for
+## libomp where `brew --prefix libomp` says when brew is on PATH, then
+## in /opt/homebrew/opt/libomp and /usr/local/opt/libomp, brew or not
+## (LIBOMP=<dir> names the one place to look, LIBOMP= none), and takes
+## the first a program compiles and links against, since brew names
+## the place whether or not anything is installed there. its headers
+## are read as system headers: omp.h does not pass -Wpedantic in c99.
+## a mac without libomp builds on one thread, as before.
+##
+## the build says in one line, once, whether openmp is on. a build tree
+## is one or the other, and a change of flags compiles nothing again:
+## make clean before changing (after brew install libomp too). a tree
+## built with libomp needs it at run time.
+OMP_CFLAGS := -fopenmp
+OMP_LDLIBS := -fopenmp
+OMP_SAYS   := off (OPENMP=$(OPENMP))
+ifneq ($(filter undefined,$(origin OPENMP))$(filter y,$(OPENMP)),)
+OMP_ASKED := $(filter y,$(OPENMP))
+OMP_HAVE  := $(shell $(CC) -fopenmp -x c -c /dev/null -o /dev/null 2>/dev/null && echo y)
+OMP_SAYS  := on ($(CC) -fopenmp)
+ifneq ($(OMP_HAVE),y)
+OMP_SAYS := off, the tools run on one thread ($(CC) has no -fopenmp)
+ifeq ($(shell uname -s),Darwin)
+ifeq ($(origin LIBOMP),undefined)
+OMP_BREW := $(shell command -v brew >/dev/null 2>&1 && brew --prefix libomp 2>/dev/null)
+OMP_LOOK := $(OMP_BREW) $(filter-out $(OMP_BREW),/opt/homebrew/opt/libomp /usr/local/opt/libomp)
+else
+OMP_LOOK := $(LIBOMP)
+endif
+OMP_DIR  := $(shell for d in $(OMP_LOOK); do \
+    [ -f "$$d/include/omp.h" ] || continue; \
+    t=$$(mktemp -d 2>/dev/null) || break; \
+    printf '\043include <omp.h>\nint main(void) { return omp_get_max_threads() > 0 ? 0 : 1; }\n' \
+    | $(CC) -Xpreprocessor -fopenmp -isystem "$$d/include" -x c - \
+          -L"$$d/lib" -lomp -o "$$t/a.out" 2>/dev/null; \
+    rc=$$?; rm -rf "$$t"; \
+    if [ $$rc -eq 0 ]; then echo "$$d"; break; fi; \
+done)
+OMP_SEEN := $(firstword $(wildcard $(OMP_LOOK:%=%/include/omp.h)))
+OMP_SAYS := off, the tools run on one thread ($(CC) has no -fopenmp and found no libomp: brew install libomp, then make clean and make)
+ifneq ($(OMP_SEEN),)
+OMP_SAYS := off, the tools run on one thread ($(CC) has no -fopenmp and does not link the libomp at $(OMP_SEEN:%/include/omp.h=%))
+endif
+ifneq ($(OMP_DIR),)
+OMP_HAVE   := y
+OMP_CFLAGS := -Xpreprocessor -fopenmp -isystem $(OMP_DIR)/include
+OMP_LDLIBS := -L$(OMP_DIR)/lib -lomp
+OMP_SAYS   := on (libomp at $(OMP_DIR))
+endif
+endif
+endif
+ifneq ($(OMP_ASKED),y)
+OPENMP := $(OMP_HAVE)
+else ifneq ($(OMP_HAVE),y)
+OMP_SAYS := on (OPENMP=y, though the probe found no way to compile it)
+endif
+endif
+ifeq ($(OPENMP),y)
+CFLAGS     += $(OMP_CFLAGS)
+LDLIBS     += $(OMP_LDLIBS)
+endif
+$(info openmp: $(OMP_SAYS))
+
 ## the project name and cli prefix are the core's, read from its one
 ## file that states them, exactly as the core build reads them.
 META        = $(CORE)/meta/project.toml

@@ -1,6 +1,6 @@
 # gabbro-active
 
-Updated 2026-12-21 12:32 MST
+Updated 2026-12-27 22:03 MST
 
 Active-source processing for gabbro, as a 1.x sibling of the core,
 [gabbro](https://github.com/gabbro-ca/gabbro): the steps of a 2-D land
@@ -74,6 +74,12 @@ the core's own tools in that checkout and link them into `build/`,
 since the tests and the examples make their inputs with them. On a
 Mac with Anaconda's base first on PATH, put `/usr/bin` first for the
 build, as the core's README says.
+
+The build uses OpenMP when the compiler has it (the core's probe, with
+homebrew's libomp on a Mac) and says so in one line, `openmp: on ...`;
+without it the tools run on one thread. `make OPENMP=n` turns it off,
+`LIBOMP=<dir>` names where to look for libomp, and a change needs
+`make clean` first.
 
 The python package (`pip install -e .`, python 3.11 or newer) holds
 the modules of the python-backed tools (`delaytime`). It depends on
