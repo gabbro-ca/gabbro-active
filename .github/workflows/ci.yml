@@ -120,7 +120,7 @@ jobs:
           echo "$PWD/build-venv/bin" >> "$GITHUB_PATH"
 
       ## the core's gates as gabbro-passive runs them (ADR 0014: a
-      ## sibling cannot run stale gates): seven through the core
+      ## sibling cannot run stale gates): eight through the core
       ## script's --root (c03), the licence gate on this tree's
       ## pyproject.toml, then reuse lint.
       - name: SPDX and provenance headers, the core's gate
@@ -143,6 +143,20 @@ jobs:
 
       - name: header, tool.toml and PROVENANCE.md cite the same sources, the core's gate
         run: python3 build-core/scripts/check_citations.py --root .
+
+      ## the core's ADR 0046 for this tree's python-backed tools (the
+      ## core's issue #669): each module has run(), held to its page
+      ## and taken by a test here, and starts no program. a core pinned
+      ## before check_seam read a sibling's tree ends in a traceback
+      ## on one, so the step says so and checks nothing until the pin
+      ## carries it.
+      - name: python-backed tools are functions that start no program, the core's gate
+        run: |
+          if grep -q 'def sibling_problems' build-core/scripts/check_seam.py; then
+            python3 build-core/scripts/check_seam.py --root .
+          else
+            echo "the core at this pin cannot read a sibling's tree with scripts/check_seam.py; nothing to check"
+          fi
 
       ## the core's gate 3 (the 2026-10-10 review, G19): no GPL-family
       ## package in the dependency tree pyproject.toml declares. the
