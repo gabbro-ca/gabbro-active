@@ -29,7 +29,7 @@ readme          = "README.md"
 license         = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies    = [
-    "gabbro @ git+https://github.com/gabbro-ca/gabbro.git@fd01ca33e0a8e85ccb926fa016355f8fc9d3a060",
+    "gabbro @ git+https://github.com/gabbro-ca/gabbro.git@2c36e4acfe7acc31b53d2828bb3fa5679c6de2d8",
     "numpy>=1.24",
 ]
 
