@@ -17,9 +17,10 @@ section 9 the stations at their elevation on the line's surface
 profile, section 10 the shortest paths beside the march, in `fbtime`
 and in every forward of `fbtomo`, section 11 the pick table of three
 columns, `fbtomo`'s layered start from `delaytime`'s refractor and its
-weight chosen on a ladder, and section 12 another run's agreement as a
+weight chosen on a ladder, section 12 another run's agreement as a
 rule of the mask, the full model for the wave tools and the rows of
-refraction for `jointvs`.
+refraction for `jointvs`, and section 13 the claims of the second
+example, a layered start and agree= on a refractor with a hidden zone.
 
 ## 1. The grid and the pick table
 
@@ -612,7 +613,7 @@ keeps every fine slowness within them.
   $g = 0$.
 - **From the direct waves (direct=y, the default).** The joint fit's
   $v_0$ is pulled up by the far picks: on the example's line it is
-  1204 m/s over a weathered layer of 500 to 900 m/s (below). So:
+  1111 m/s over a weathered layer of 500 to 900 m/s (below). So:
   1. **The two-line fit.** The kept picks are sorted by d, then by
      row. At every break between two distinct distances with 3
      distinct distances or more on each side, those at or below it
@@ -748,49 +749,48 @@ not refusals.
 **Why, measured** on the example's ci line (examples/vp_tomography,
 its config.json: receivers every 10 m from 0 to 600 m, 25 shots every
 20 m from 60 to 540 m, a weathered layer over a refractor of 2000
-m/s, 1500 picks), single rays runs (nens=1) with the example's
-options, each setup with direct=n and with direct=y:
+m/s, 1500 picks, the stations on the profile), single rays runs
+(nens=1) with the example's options, each setup with direct=n and with
+direct=y:
 
 - The truth between the shots: the weathered layer is 13.77 m thick
   on average (5 to 20 m), 500 m/s at the surface to 900 m/s at its
   base, 697 m/s over its nodes on the 2.5 m grid (699 on the 1.25 m
   grid).
-- The two-line fit is the same in every run: $x_c$ = 30.41 m, $t_i$
-  = 37.32 ms, $v_1$ = 632.2 m/s and $v_2$ = 2229 m/s, so h = 12.30 m.
-  Over the 1500 picks its residual sum of squares is 0.1066 s² and the
-  joint fit's 0.2332 s², so $n \ln(\mathrm{SSR}_{joint} /
-  \mathrm{SSR}_{two})$ = 1175, above 2 ln n = 14.63: the picks show a
-  distinct top layer (step 2). Nested, the fit on the 150 picks to
-  $x_c$ breaks at 20.00 m ($v_1$ 575.0, $t_i$ 7.25 ms, $v_2$ 783.0) and
-  shows no further layer (about -0.6 against 10.02), so the top layer
-  is the first level's. The direct=y start is 533.5 + 50.35 z' to h =
-  12.3 m, the slower of the two there (they would cross at 19.69 m),
-  and the joint fit below.
+- The two-line fit is the same in every run: $x_c$ = 40.00 m, $t_i$
+  = 41.75 ms, $v_1$ = 585.9 m/s and $v_2$ = 2227 m/s, so h = 12.68 m.
+  Over the 1500 picks its residual sum of squares is 0.09884 s² and
+  the joint fit's 0.2528 s², so $n \ln(\mathrm{SSR}_{joint} /
+  \mathrm{SSR}_{two})$ = 1409, above 2 ln n = 14.63: the picks show a
+  distinct top layer (step 2). Nested, the fit on the 152 picks to
+  $x_c$ breaks at 20.02 m ($v_1$ 516.8, $t_i$ 7.95 ms, $v_2$ 722.7) and
+  shows no further layer (2.45 against 10.05), so the top layer is the
+  first level's. The direct=y start is 502.6 + 43.20 z' to h = 12.7 m,
+  the slower of the two there (they would cross at 23.44 m), and the
+  joint fit below.
 
 | setup | direct= | the start | the start over the weathered nodes | the weathered layer between the shots, mean | 10-25 m chi2 | final chi2, updates | time, peak |
 |---|---|---|---|---|---|---|---|
-| (a) 10 m cells, the ci config | n | v = 1203.5 + 16.33 z' | 1329 m/s, +90.6 % | +15.9 % (819 m/s) | 4.88 | 1.395, 30 | 4 s, 40 MiB |
-| (a) | y | v = 533.5 + 50.35 z' to h = 12.3 m, then 1203.5 + 16.33 z' | 915 m/s, +31.2 % | +15.9 % (821 m/s) | 3.89 | 1.353, 30 | 3 s, 38 MiB |
-| (b) 5 m cells, ncell=2 | n | as (a) | as (a) | +12.2 % (794 m/s) | 1.31 | 1.146, 26, stopped on a rise | 7 s, 59 MiB |
-| (b) | y | as (a) | as (a) | +12.8 % (800 m/s) | 0.71 | 1.165, 30 | 6 s, 61 MiB |
-| (c) 5 m cells on a 1.25 m march, dx=1.25 ncell=4 | n | as (a) | as (a) | +12.7 % (800 m/s, the truth 699) | 0.91 | 1.300, 30 | 10 s, 108 MiB |
-| (c) | y | as (a) | as (a) | +11.9 % (795 m/s) | 0.61 | 1.236, 30 | 12 s, 108 MiB |
+| (a) 10 m cells, the ci config | n | v = 1110.9 + 17.25 z' | 1243 m/s, +78.2 % | +14.1 % (808 m/s) | 6.68 | 1.517, 30 | 4 s, 39 MiB |
+| (a) | y | v = 502.6 + 43.20 z' to h = 12.7 m, then 1110.9 + 17.25 z' | 843 m/s, +20.8 % | +14.1 % (809 m/s) | 5.67 | 1.382, 30 | 3 s, 38 MiB |
+| (b) 5 m cells, ncell=2 | n | as (a) | 1242 m/s, +78.1 % | +10.8 % (786 m/s) | 1.61 | 1.461, 30 | 8 s, 56 MiB |
+| (b) | y | as (a) | 862 m/s, +23.5 % | +11.0 % (788 m/s) | 1.19 | 1.250, 30 | 6 s, 59 MiB |
+| (c) 5 m cells on a 1.25 m march, dx=1.25 ncell=4 | n | as (a) | 1243 m/s, +77.9 % | +11.9 % (796 m/s, the truth 699) | 1.12 | 1.189, 30 | 17 s, 112 MiB |
+| (c) | y | as (a) | 862 m/s, +23.4 % | +11.2 % (791 m/s) | 0.73 | 1.552, 30 | 11 s, 109 MiB |
 
-- With direct=y, $v_0$ is 6.7 percent above the truth's speed at the
+- With direct=y, $v_0$ is 0.5 percent above the truth's speed at the
   surface (500 m/s), and the start's mean over the weathered nodes
-  between the shots, from its formula on the 2.5 m grid, 31.2 percent
-  above the truth's there: the segment's own gradient is 50.35 1/s,
-  and the joint fit below h is faster still. The joint fit's are 141
-  and 90.6 percent above.
+  between the shots, startout= on the 2.5 m grid, 20.8 percent above
+  the truth's there: the segment's own gradient is 43.20 1/s, and the
+  joint fit below h is faster still. The joint fit's are 122 and 78.2
+  percent above.
 - With direct=y the weathered layer comes out as fast as with
-  direct=n in (a), 0.6 points faster in (b) and 0.8 points less fast
-  in (c), and still 12 to 16 percent too fast: most of the bias is the
-  cells' (sect. 8, "What the measures cannot catch"). (b) with
-  direct=n stops on a rise at update 27 (1.146 to 1.147 after six
-  halvings); with three, (b) and (c) with direct=y stopped too, at
-  3.788 after 10 and 1.965 after 20.
+  direct=n in (a), 0.2 points faster in (b) and 0.7 points less fast
+  in (c), and still 11 to 14 percent too fast: most of the bias is the
+  cells' (sect. 8, "What the measures cannot catch"). None of the six
+  stops on a rise.
 - The cell note shows in (a) only. The 5 m cells of (b) and (c) are
-  within $h/2$ = 6.15 m, yet still 12 to 13 percent fast. The radius
+  within $h/2$ = 6.34 m, yet still 11 to 12 percent fast. The radius
   note shows in none: 6 dx is 15 m and 7.5 m.
 - The two-line fit alone finds a break in any curved t(d): on T2's
   gradient, where there is no layer, with T8's noise it gives $x_c$ =
@@ -818,28 +818,28 @@ options, each setup with direct=n and with direct=y:
 
 **Why nested, measured** on the example's line at full
 size (its config_full.json, a synthetic line: receivers every 5 m from
-0 to 2000 m, 161 shots every 10 m from 200 to 1800 m, 64400 picks
-with 1 ms of noise; the weathered layer of 500 to 900 m/s over the
+0 to 2000 m, 161 shots every 10 m from 200 to 1800 m, the stations on
+the profile, 64400 picks with 1 ms of noise; the weathered layer of 500 to 900 m/s over the
 refractor of 2000 m/s, a layer of 2500 m/s from 130 m below
 elevation zero over a slow one of 1200 m/s, and 3200 m/s below),
 niter=0:
 
-- The first level breaks at 400.78 m, a deeper refractor's ($v_1$
-  1632.5, $t_i$ 106.37 ms, $v_2$ 2867.5; 4833 against 22.15, h 106 m).
-  Without the nesting $v_0$ is that segment's, 1176.9 m/s, 2.4 times
+- The first level breaks at 350.73 m, a deeper refractor's ($v_1$
+  1537.7, $t_i$ 104.25 ms, $v_2$ 2817.9; 6696 against 22.15, h 95.7 m).
+  Without the nesting $v_0$ is that segment's, 996.8 m/s, 2.0 times
   the surface's 500, and no cell note shows.
-- The second, on its 24920 picks, breaks at 30.10 m, the weathered
-  layer's base (1932 picks, $v_1$ 626.1, $t_i$ 35.04 ms, $v_2$ 2081.9;
-  $1.286\times10^{4}$ against 20.25), and the third, on those 1932,
-  shows no layer (about -4.5 against 15.13).
-- So $v_0$ is 534.7 m/s, 6.9 percent above 500, and h = 11.5 m, which
+- The second, on its 22060 picks, breaks at 35.00 m, the weathered
+  layer's base (1934 picks, $v_1$ 580.2, $t_i$ 39.14 ms, $v_2$ 2072.3;
+  $1.135\times10^{4}$ against 20.0), and the third, on those 1934,
+  shows no layer (-0.32 against 15.13).
+- So $v_0$ is 494.6 m/s, 1.1 percent below 500, and h = 11.8 m, which
   the 10 m cells' note gives.
-- Step 4's start is the segment's gradient, 534.7 + 50.94 z', to h =
-  11.5 m, the slower of the two there, and the joint fit, 1662.9 +
-  5.322 z', below it: chi2 373.2 at the start. Member 0 ends at 1.396
-  after 25 updates and its checkerboard at 1.707 (767.5 at the start);
-  the weathered layer between the shots is 16.3 percent too fast (824
-  against 699 m/s).
+- Step 4's start is the segment's gradient, 494.6 + 47.45 z', to h =
+  11.8 m, the slower of the two there, and the joint fit, 1619.6 +
+  5.443 z', below it: chi2 593.6 at the start. Member 0 ends at 1.389
+  after 25 updates and the checkerboard of the example's 20 members at
+  2.965 after 25 (994 at the start); the weathered layer between the
+  shots is 14.6 percent too fast (814 against 699 m/s).
 - **The limit.** On noise-free picks the march's own error can be a
   layer to the rule: D6's picks without their noise break a third time
   at 20 m ($v_1$ 600.0, $t_i$ 0.08 ms, $v_2$ 601.2; 231.5 against
@@ -873,8 +873,8 @@ step 4's:
 - D6 on its own 40 m grid, which does not hold the 3500 m/s layer that
   its 1200 m offsets cross, so no start fits it: at 8, 100.7 and 49.73
   (0.49 times); at 25, 15.3 and 18.87 after 19 (1.23 times).
-- On the example's lines h is 11.5 and 12.3 m against crossings at
-  24.73 and 19.69 m, so the reach shapes their starts (above, and the
+- On the example's lines h is 11.8 and 12.7 m against crossings at
+  26.78 and 23.44 m, so the reach shapes their starts (above, and the
   table).
 
 **Measured with the joint start.** The measurements of sect. 5 to 8
@@ -964,8 +964,8 @@ lam0=100, lamfac=2, lammin=3, hv=0.5 and eps=0.
   Only accepted models reach misout=, and λ steps down once per
   accepted update. A run so stopped ends with updates left and can end
   unfit: λ is neither held nor raised, so the stop can come well above
-  chi2 1 (setup (b) with direct=n of the ci line above stops at 1.146
-  after 26 of 30 updates). A halved model lies between two models
+  chi2 1 (on the ci line above, with direct=n and lammin=0.3, the run
+  stops at 4.127 after 25 of 30 updates). A halved model lies between two models
   within the bounds, so it is within them too. One line on stderr
   counts the steps halved.
 - **Why six.** An update minimizes the linearized objective, held to
@@ -2043,21 +2043,21 @@ metres on the fine nodes, from its final model, each method its own:
   - twoway=y, measured on the example's ci line
     (examples/vp_tomography, its config.json: receivers every 10 m from
     0 to 600 m, 25 shots every 20 m from 60 to 540 m, a weathered layer
-    over a refractor of 2000 m/s), run by rays with nens=1, wayout= and
-    the flow's other options. Over the ground nodes 0 to 20 m below the
-    surface:
+    over a refractor of 2000 m/s, the stations on the profile), run by
+    rays with nens=1, wayout= and the flow's other options. Over the
+    ground nodes 0 to 20 m below the surface:
 
     | wayout= | 0 | 1 | 2 | 3 | nodes | left out |
     |---|---|---|---|---|---|---|
-    | (a) beyond the outermost shots, x below 60 or above 540 m | 16 | 184 | 192 | 24 | 416 | 392, 94.2 % |
-    | (b) between the shots | 1 | 0 | 38 | 1506 | 1545 | 39, 2.5 % |
+    | (a) beyond the outermost shots, x below 60 or above 540 m | 25 | 175 | 192 | 24 | 416 | 392, 94.2 % |
+    | (b) between the shots | 0 | 0 | 16 | 1529 | 1545 | 16, 1.0 % |
 
     So the rule leaves out 94.2 percent of (a), against the 80 percent
     it was held to; the 24 nodes of (a) it keeps lie at x of 542.5 to
     547.5 m and share their nearest coarse node with the shot at 540 m,
-    whose rays leave it both ways. The 39 nodes of (b) it leaves out lie
-    15 to 20 m below the surface at x of 237.5 to 297.5 m, crossed only
-    by rays with xr < xs (38) or by none (1).
+    whose rays leave it both ways. The 16 nodes of (b) it leaves out lie
+    15.4 to 18.8 m below the surface at x of 280 to 297.5 m, crossed
+    only by rays with xr < xs.
   - On T2 and E1, whose shots span the line, the rule leaves out none
     of the covered ground nodes (covout= of dx= or more): 0 of 1863 at
     T2's grid and eps=0, 0 of its 901 shallow covered ones (within 15 m
@@ -2083,24 +2083,24 @@ the full line, config_full.json):
   they dive through it to the faster ground below, so it is covered,
   its spread is small and the mask keeps some of it, at the faster
   layers' speed. On the example's layer of 1200 m/s under 2500 m/s
-  every node is too fast in both means, by 1.88 times or more at ci
-  and 1.96 or more at full size; the masks keep none of its 971 nodes
-  in the rays' mean and 145 in the adjoint's at ci, and 128 of 3211
-  and 1010 at full size. It needs other data, such as Vs from surface
+  every node is too fast in both means, by 1.77 times or more at ci
+  and 1.95 or more at full size; the masks keep 2 of its 971 nodes in
+  the rays' mean and 54 in the adjoint's at ci, and 85 of 3211 and 889
+  at full size. It needs other data, such as Vs from surface
   waves or full-waveform inversion.
 - **A thin, sharp, slow top layer is held too fast,** even where the
   picks fit within their noise and the members agree, and the mask
   does not flag it. On the ci line (sect. 5, "Why, measured"), single
   rays runs from the default start make the weathered layer between
-  the shots too fast on average by 15.9 percent with 10 m cells, 12.8
-  with 5 m cells and 12.1 with 5 m cells on a 1.25 m march (15.6, 12.8
-  and 12.6 with direct=n); the last fits the 10 to 25 m picks at a chi2
-  per pick of 0.64. The example's rays ensemble (10 m cells) keeps 850
-  of those 1045 weathered nodes in its mask, on average 15.7 percent
-  too fast with a spread of 1.4 percent, and at full size 2944 of
-  3496, 16.0 percent too fast with a spread of 0.67 percent. The
+  the shots too fast on average by 14.1 percent with 10 m cells, 11.0
+  with 5 m cells and 11.2 with 5 m cells on a 1.25 m march (14.1, 10.8
+  and 11.9 with direct=n); the last fits the 10 to 25 m picks at a chi2
+  per pick of 0.73. The example's rays ensemble (10 m cells) keeps
+  857 of those 1045 weathered nodes in its mask, on average 14.6
+  percent too fast with a spread of 1.4 percent, and at full size 2914
+  of 3496, 13.9 percent too fast with a spread of 0.67 percent. The
   members share the cells and the smoothing, so they get the layer
-  wrong the same way. The start moves it by half a point at most
+  wrong the same way. The start moves it by 0.7 point at most
   (sect. 5's table): most of it is the cells' and the smoothing's. The
   cell note of sect. 5 says when the picks' own two-line fit makes the
   cells deeper than half the top layer; finer cells lessen the bias
@@ -2108,10 +2108,10 @@ the full line, config_full.json):
 - **method=adjoint's mask beyond the outermost shots.** The adjoint
   traces no rays, so its mask has no rule of direction ("The mask",
   above) and keeps ground the picks cross from one side only. On the
-  full line it keeps 926 of the 1063 weathered nodes beyond the
-  outermost shots, at 953 m/s against the truth's 700 (1.36 times),
-  with a spread of 3.4 percent; at ci 232 of 338, at 845 against 698
-  m/s. The rays' rule of both ways leaves out all of them at both
+  full line it keeps 900 of the 1063 weathered nodes beyond the
+  outermost shots, at 942 m/s against the truth's 700 (1.35 times),
+  with a spread of 3.6 percent over the 1063; at ci 227 of 338, at 859
+  against 698 m/s. The rays' rule of both ways leaves out all of them at both
   sizes.
 
 **The outputs.** As vp.rsf: on the grid's axes, double for a double
@@ -2493,8 +2493,9 @@ this section.
   2.5 m grid's nodes in both. With the stations moved down to the 2.5
   m staircase, as sect. 5 placed them before this section, they were
   3.17 ms early a pick (1.46 to 5.17 ms by receiver). The example
-  still gives its stations the grid's nodes, so its picks carry the
-  same placement in the truth and in the inversion.
+  gives its stations the profile's elevation in the truth and in the
+  inversion, and its own run gives the same +0.160 ms (its
+  truth-times.rsf less times.rsf).
 
 Reference cases (tests/test_fbtomo.py):
 
@@ -3185,3 +3186,133 @@ table and float otherwise.
   jvscells=, jvsdepth=, jvswin= and jvsx= without jvsout=; jvsout=
   without jvscells= or jvsdepth=; a depth of 0, one below 0 and one
   not a number; jvswin=0, jvsx= below 0; and jvscells= of n1 = 4.
+
+## 13. The second example: a layered start and agree= on a refractor with a hidden zone
+
+`examples/first_arrival_tomography` is gabbro-active's fbtomo example
+(draft PR #17, its spec's sect. 6 and that section's amendment of
+2026-12-27) ported to `fbtime` and `fbtomo`: its model, its line, its
+noise seed and its tolerances, E1 to E10, here L1 to L10. It is the
+first inversion from refractor= (sect. 11) beyond the tests, which
+take it at niter=0.
+
+**The line.** 60 receivers 2 m apart on 0 to 118 m and 15 sources
+8 m apart on 1 to 113 m, every source into every receiver, 900 picks,
+under the surface $e(x) = 100 + 1.5\sin(2\pi x/90) + 0.6\sin(2\pi x/31
++ 1)$ m. An overburden of $400 + 40z$ m/s, z below the surface, on a
+2400 m/s refractor whose top is $h(x) = 8 + 2\sin(2\pi x/80 + 0.5)$ m
+down; a 1500 m/s zone on 54 to 66 m in the refractor's top 6 m (the
+seen zone); and a 1200 m/s zone on 20 to 44 m, 8 to 14 m below the
+refractor's top (the hidden zone).
+
+**The flow.**
+
+- The picks: `fbtime`'s times through the truth on 0.25 m nodes, air
+  above the profile, by the march (solver=march) under surface=, the
+  stations on the profile (sect. 9), as the n1 = 4 table; plus normal
+  noise of 1 ms from numpy's `default_rng(84)`, PR #17's draws pick by
+  pick, each time at least $10^{-4}$ s.
+- The layered start: the picks at offsets of 30 m or more as (xs, xr,
+  the time), and `delaytime v0=2000 v1=600 ddel=8 dslo=40`, PR #17's.
+- Three runs of `fbtomo`, each single (nens=1), on one grid: surface=
+  the profile at the truth's columns, dx=1, ncell=1, zmax=40 and
+  sigma=0.001. The default: the tool's start (direct=y) and schedule.
+  The layered: refractor= `delaytime`'s model, v1=600, choose=chi.
+  The agreed: the layered run with agree= the default run's full=,
+  maxdiff=0.2, which changes its mask alone (sect. 12).
+- "Kept" is a ground node that maskout= keeps (not NaN): with one run,
+  coverage of covmin=1 times dx= and the rule of both ways (sect. 8),
+  and for the agreed run agree= too. PR #17's "supported" was a cell
+  of 3 rays or more within 10 percent of spread over its built-in
+  ensemble of seven runs.
+
+**The claims**, PR #17's values (`check.py`, which prints each value
+and exits 1 when one fails), with h the refractor's depth below the
+surface:
+
+- L1, the layered run: the median relative error of Vp over its kept
+  nodes at most 10 percent.
+- L2, its overburden more than 2 m above the refractor ($0 < z < h -
+  2$): the median error at most 8 percent.
+- L3, its refractor 1 to 4 m below its top ($h + 1 \le z < h + 4$),
+  outside 50 to 70 m: the median Vp within 10 percent of 2400 m/s.
+- L4, the seen zone: kept nodes there, their median Vp at least 15
+  percent below L3's.
+- L5, the hidden zone: at most 10 percent of its nodes kept.
+- L6, the layered run's rms residual (resout=) at most 1.5 ms.
+- L7, at least half of L2's region kept between the outermost sources,
+  1 to 113 m.
+- L8, the default run: the median error over L2's region at most 8
+  percent.
+- L9, the default run's rms residual at most 1.5 ms.
+- L10, the agreed run: its kept nodes a strict subset of the layered
+  run's, none in the hidden zone, and their median error below the
+  surface at most 8 percent.
+
+**Measured**, seed 84: L1 7.7 percent over 1242 nodes; L2 3.3 over
+661; L3 2215 m/s over 165; L4 1399 m/s over 72, 37 percent below L3's;
+L5 0.0 percent of 144; L6 1.018 ms; L7 91 percent of 729; L8 5.9
+percent over 661; L9 1.214 ms; L10 1056 of 1242 nodes, 6.8 percent,
+none in the hidden zone. Every claim holds.
+
+- The layered run: `delaytime` read 506 head picks at an rms residual
+  of 1.10 ms, its $v_2$ 2639 m/s at 0 m falling steadily to 1984 at
+  120 m (median 2263, for 2400) and its depth 6.62 to 10.22 m (for 6
+  to 10). The start's chi2 per pick is 13.66 (the default start's
+  21.82); the ladder runs from chi2 8.044 at $\lambda$ = 100 to 0.909
+  at 1, and choose=chi takes rung 4, $\lambda$ = 13.895 at 0.986, rung
+  3 ending at 1.241; member 0 reaches 1.037 in 4 updates, the fifth
+  raising it still after six halvings. The default run reaches 1.473
+  in its 10 updates.
+- Not claimed: the default run reads the refractor at 1904 m/s (211
+  nodes of L3's region) and keeps none of the hidden zone; unmasked
+  the hidden zone is 2114 m/s from the layered start and 2281 from the
+  default, for 1200. Where the two agree, the 90th percentile of the
+  error is 41 percent, and they agree on 98 of the 309 nodes of L3's
+  region. The mask keeps 246 of the layered run's nodes off by 30
+  percent or more, 226 of them within 2 m of the refractor's top, and
+  agree= removes 43 of them.
+- **With an ensemble, rule by rule**, measured once and not claimed
+  (`check.py` does not hold it):
+  - The run: seed 84, nens=7 in all three runs, with the tool's
+    default members (pert=0.1, eps=0, lx and lz of 4 and 2 coarse
+    cells, so 4 m and 2 m at ncell=1), and sdout=, covout= and wayout=
+    written.
+  - The coverage and both-ways rules (sect. 8) are member 0's, the
+    same run as with nens=1. The mask without the spread is computed
+    from covout= (1 m of ray or more, covmin=1 at dx=1) and wayout=
+    (3, crossed both ways, each node its own coarse node at ncell=1).
+    With sdout= over vp.rsf at most sdmax=0.05 added, it gives maskout=
+    node for node.
+  - L3's region, the 309 nodes 1 to 4 m under the refractor's top:
+    - the coverage and both-ways rules keep 165 of them, as with
+      nens=1;
+    - the spread rule removes 149 of those 165, their spread over the
+      mean 5.25 to 28.9 percent (median 12.6), and the 16 it keeps, at
+      1.4 to 4.9 percent, read a median of 1433 m/s;
+    - of the 144 nodes the coverage rules leave out, 84 are above
+      sdmax too.
+  - The layered run's 152 kept nodes within 2 m of the top that are
+    off by 30 percent or more are all below sdmax: their spread over
+    the mean is 0.9 to 4.9 percent (median 3.4).
+  - agree= (sect. 12) left out 3 nodes the other rules kept, of its
+    165 disagreeing nodes, all 3 among those 152 and none of L3's
+    region. So L10 holds with nens=7 (846 of 849 nodes, 6.1 percent),
+    where L3 fails (1433 m/s on 16 nodes).
+
+  The other 149 of the 152 nodes are a smooth model's bias at a sharp
+  contrast, and they pass the spread rule and agree= alike. That bias
+  is a question of resolution, which a checkerboard (checker=, sect. 8)
+  measures and this example does not run; `examples/vp_tomography`
+  runs one.
+- **The seeds.** At the noise seeds 1 to 4 the claims do not all hold:
+  L3 reads 2020, 1972, 2244 and 2041 m/s, failing at 1, 2 and 4; L1 is
+  11.0 and 10.5 percent at 1 and 2; L10's median is 9.9, 10.3, 8.0 and
+  8.8 percent, failing at 1, 2 and 4, its subset and its hidden zone
+  holding. L2 and L4 to L9 hold at every seed. So the layered run reads
+  the refractor 6 to 18 percent low across the seeds 1 to 4 and 84,
+  where PR #17's read it 4 to 11 percent high, seed 4 failing E3. The
+  tolerances are PR #17's and are not relaxed here.
+- The run takes 4.8 s for `gb run` at 4 threads (5.3 to 6.0 s at the
+  seeds 1 to 4), and 4.9 s for the run and for `gb repro` each in the
+  gate's flow examples.
