@@ -179,11 +179,12 @@ static const char *const refs_directvel[] = {
 
 static const gb_param params_fbtime[] = {
     { "picks",      "string", NULL,
-      "the pick table; must be given: n1 = 4 (xs, xr, the distance, "
-      "the time), as picktable writes it; n1 = 6 (xs, es, xr, er, "
-      "the distance, the time), e an elevation in metres, up; or n1 "
-      "= 7, the same and the time's uncertainty in seconds, which "
-      "is carried through", NULL, "in" },
+      "the pick table; must be given: n1 = 3 (xs, xr, the time), "
+      "delaytime's form, the distance |xr - xs| (sect. 11); n1 = 4 "
+      "(xs, xr, the distance, the time), as picktable writes it; n1 "
+      "= 6 (xs, es, xr, er, the distance, the time), e an elevation "
+      "in metres, up; or n1 = 7, the same and the time's "
+      "uncertainty in seconds, which is carried through", NULL, "in" },
     { "surface",    "string", NULL,
       "the line's profile, rows of (distance, elevation), n1 = 2, "
       "the distances rising, or a geometry station table, n1 = 6 (s "
@@ -248,6 +249,14 @@ static const gb_param params_fbtime[] = {
       "(the pick's row from 0, the node ix n1 + iz, the weight in "
       "metres), n1 = 3, double; fbtime_failed names the rows whose "
       "ray failed (sect. 3)", NULL, "out" },
+    { "fresnel",    "float",  "0",
+      "a frequency in Hz to widen each row of covout= and "
+      "frechetout= from its ray to its Fresnel volume, the nodes "
+      "whose path through them is late by at most half a period, "
+      "weighted to the ray's length; every receiver's field is "
+      "marched too and held at once, 8 n1 n2 bytes each, with no "
+      "budget; 0, the thin rays (sect. 6); refused with "
+      "solver=paths, whose rows are their paths' (sect. 10)", NULL, NULL },
     { "gradout",    "string", NULL,
       "where to write, for tests, the gradient of the picks' times "
       "summed with the weights of wts= by each ground node's "
@@ -269,30 +278,28 @@ static const char desc_fbtime[] =
     "(solver=paths, sect. 10).\n"
     "\n"
     "The grid is Vp in m/s, depth below top_elevation on axis 1 and\n"
-    "distance on axis 2 (vel.rsf's doc), any element type read as double.\n"
-    "A node is air when its velocity is not finite or at most air=, and the\n"
-    "rest is ground; the surface is each column's first ground node, linear\n"
-    "between columns, or surface='s profile (sect. 9). picks= is the pick\n"
-    "table, n1 = 4 (as picktable writes it), 6 or 7 (picks='s doc). A\n"
-    "station of the n1 = 4 form, or one whose elevation is NaN, is on the\n"
-    "surface at its x. The sources are the distinct placed (xs, depth) of\n"
-    "the rows, in the order they first appear.\n"
+    "distance on axis 2 (vel.rsf's doc). A node is air when its velocity is\n"
+    "not finite or at most air=, and the rest is ground; the surface is\n"
+    "each column's first ground node, linear between columns, or\n"
+    "surface='s profile (sect. 9). picks= is the pick table, n1 = 3, 4 (as\n"
+    "picktable writes it), 6 or 7 (picks='s doc). A station of the n1 = 3\n"
+    "and 4 forms, or one whose elevation is NaN, is on the surface at its\n"
+    "x. The sources are the distinct placed (xs, depth) of the rows, in\n"
+    "the order they first appear.\n"
     "\n"
     "With the march the times are solved by fast marching (Sethian, 1996)\n"
-    "through the ground alone, the air masked: order=2 takes the\n"
-    "second-order upwind stencil (Sethian, 1999) where the nodes allow it,\n"
-    "order=1 the first. The march starts from straight rays: each ground\n"
-    "node within r0= node spacings of the source (the larger of d1 and d2)\n"
-    "whose segment to the source stays in the ground takes the segment's\n"
-    "length times the mean slowness of 24 midpoints on it, read\n"
-    "bilinearly, an air node read as the first ground node below it; a\n"
-    "node whose segment crosses the air is left to the march, so no start\n"
-    "time crosses the air. The start is the march's limit near a source:\n"
-    "within r0 a time is the straight ray's, whatever lies between (r0='s\n"
-    "doc). The default r0=6 holds the times within 0.4 percent on flat\n"
-    "ground; on slopes of 30 degrees and more they are late by up to 2.5\n"
-    "percent on a flank and 12 percent up the flank from a source at its\n"
-    "foot. A station's time is read bilinearly from its source's field.\n"
+    "through the ground alone: order=2 takes the second-order upwind\n"
+    "stencil (Sethian, 1999) where the nodes allow it, order=1 the first.\n"
+    "The march starts from straight rays to the ground nodes within r0=\n"
+    "node spacings of the source (the larger of d1 and d2) whose segment\n"
+    "stays in the ground, so no start time crosses the air. Within r0 a\n"
+    "time is the straight ray's; the default 6 holds the times near a\n"
+    "source within 0.4 percent on flat ground, while on slopes of 30\n"
+    "degrees and more they are late by up to 2.5 percent on a flank and 12\n"
+    "percent at stations 7 to 14 m up the flank from a source at its foot,\n"
+    "behind the air (2.7 and 14 with the hill's profile as surface=), and\n"
+    "up to 4.5 percent on a plane of 45 degrees (sect. 2). A station's time\n"
+    "is read bilinearly from its source's field.\n"
     "\n"
     "With the paths they are the shortest paths (Moser, 1991) of a graph\n"
     "on the ground nodes, each joined to the nodes at every primitive\n"
@@ -303,46 +310,50 @@ static const char desc_fbtime[] =
     "time is its best join. On square nodes in a constant medium a path is\n"
     "never early and at most 0.49 percent late at star=5 (star='s doc).\n"
     "\n"
-    "Then each air node takes the time of the first ground node below it,\n"
-    "risen at its column's gradient (sect. 9); a node with no time\n"
-    "otherwise (no ground below it, ground no path reaches) takes the\n"
-    "field's largest time.\n"
+    "Each air node then takes the time of the first ground node below it\n"
+    "risen at the column's own gradient (sect. 9), and ground neither\n"
+    "solver reaches the field's largest time.\n"
     "\n"
-    "The output is the table as it came, the time column replaced by the\n"
-    "computed time: the same n1, the same type, the rows in order.\n"
-    "fieldout= writes the fields. The sources run in parallel, the same\n"
-    "bytes at any thread count. Refused before anything is written: a\n"
-    "station outside the grid's x range, over a column with no ground, in\n"
-    "the air, or above or below the grid; a table of n1 other than 4, 6 or\n"
-    "7; a grid with no ground; a parameter outside its range (its doc);\n"
-    "with the paths, order=, r0=, gradout= and wts=, and paths estimated\n"
-    "above mem=.\n"
-    "One line on stderr gives the picks, the sources and the grid.\n"
+    "The output is the table as it came, its time column computed: the\n"
+    "same n1, type and row order. fieldout= writes the fields. The sources\n"
+    "run in parallel, the same bytes at any thread count. Refused before\n"
+    "anything is written: a station off the grid's x range, over a column\n"
+    "with no ground, in the air, or above or below the grid; a table of n1\n"
+    "other than 3, 4, 6 or 7; a grid with no ground; a parameter out of\n"
+    "range (its doc); with the paths, order=, r0=, fresnel=, gradout= and\n"
+    "wts=, and paths estimated above mem=. One line on stderr gives the\n"
+    "picks, the sources and the grid.\n"
     "\n"
     "With covout= or frechetout= each pick's ray is traced too (sect. 3).\n"
-    "With the march it steps from the receiver down the time gradient,\n"
+    "With the march it goes from the receiver down the time gradient,\n"
     "straight to the source within r0= node spacings of it, its length\n"
-    "spread over the four nodes about each step's midpoint; a ray that\n"
-    "passes 20 extents of the grid, stalls or steps into the air is\n"
-    "replaced by the straight segment, and one line on stderr counts\n"
-    "those. With the paths a ray is its path, its row the exact derivative\n"
-    "of its time. covout= writes each node's sum of the rows' weights,\n"
-    "metres of ray; frechetout= the rows, for tests.\n"
+    "spread over the nodes about it; a ray that stalls, steps into the air\n"
+    "or runs past 20 extents of the grid is replaced by the straight\n"
+    "segment, and one line on stderr counts those. With the paths a ray is\n"
+    "its path, its row the exact derivative of its time. covout= and\n"
+    "frechetout= write the coverage and the rows (their docs).\n"
+    "\n"
+    "fresnel= widens each row to its ray's Fresnel volume at that\n"
+    "frequency in Hz (sect. 6; Schuster and Quintus-Bosz, 1993; Watanabe and\n"
+    "others, 1999): the ground nodes whose path arrives at most half a\n"
+    "period after the pick, each weighted 1 - 2 f times that delay and\n"
+    "scaled to the ray's length, from every receiver's field too (fresnel='s\n"
+    "doc). 0 keeps the thin rays.\n"
     "\n"
     "gradout= writes, for tests, the gradient of the times weighted by\n"
     "wts= by each node's slowness, in metres: the march's own updates\n"
-    "differentiated and walked back (sect. 4; the adjoint state of Leung\n"
-    "and Qian, 2006).\n";
+    "differentiated and walked back (sect. 4; Leung and Qian, 2006).\n";
 static const char *const usage_fbtime[] = {
-    "" GB_CLI_PREFIX "fbtime picks=p.rsf [surface=s.rsf] [solver=march] [star=5] [order=2] [r0=6] [air=0] [mem=2000] [fieldout=f.rsf] [covout=c.rsf] [frechetout=k.rsf] [gradout=g.rsf] [wts=w.rsf] vel.rsf times.rsf",
+    "" GB_CLI_PREFIX "fbtime picks=p.rsf [surface=s.rsf] [solver=march] [star=5] [order=2] [r0=6] [air=0] [mem=2000] [fieldout=f.rsf] [covout=c.rsf] [frechetout=k.rsf] [fresnel=0] [gradout=g.rsf] [wts=w.rsf] vel.rsf times.rsf",
     "" GB_CLI_PREFIX "fbtime picks=picks.rsf fieldout=fields.rsf vp.rsf times.rsf",
     "" GB_CLI_PREFIX "fbtime picks=picks.rsf solver=paths covout=coverage.rsf vp.rsf times.rsf",
+    "" GB_CLI_PREFIX "fbtime picks=picks.rsf fresnel=30 covout=coverage.rsf vp.rsf times.rsf",
 };
 static const gb_input inputs_fbtime[] = {
     { "vel.rsf", "one", "any real type, read as double; depth on axis 1, distance on axis 2",
       "the Vp grid in m/s, depth below top_elevation (0 when the key is missing) on axis 1 and distance along the line on axis 2, metres; stdin when no file is named" },
-    { "picks=p.rsf", "one", "float or double, n1 = 4, 6 or 7",
-      "the pick table: xs, xr, the distance and the time; or xs, es, xr, er, the distance and the time, elevations in metres; or the same and the time's uncertainty" },
+    { "picks=p.rsf", "one", "float or double, n1 = 3, 4, 6 or 7",
+      "the pick table: xs, xr and the time, delaytime's form, the distance |xr - xs| (sect. 11); xs, xr, the distance and the time; or xs, es, xr, er, the distance and the time, elevations in metres; or the same and the time's uncertainty" },
     { "surface=s.rsf", "one or none", "float or double, n1 = 2 or 6",
       "the line's profile: rows of (distance, elevation) in metres, the distances rising, or a geometry station table; without it the surface is the grid's own" },
     { "wts=w.rsf", "one or none", "float or double, one value per pick",
@@ -370,7 +381,471 @@ static const char *const refs_fbtime[] = {
     "Sethian, J. A., 1996, A fast marching level set method for monotonically advancing fronts: Proceedings of the National Academy of Sciences, 93, no. 4, 1591-1595, doi:10.1073/pnas.93.4.1591.",
     "Sethian, J. A., 1999, Level Set Methods and Fast Marching Methods, second edition: Cambridge University Press (the second-order upwind stencil).",
     "Leung, S., and Qian, J., 2006, An adjoint state method for three-dimensional transmission traveltime tomography using first-arrivals: Communications in Mathematical Sciences, 4, no. 1, 249-266, doi:10.4310/CMS.2006.v4.n1.a10.",
+    "Schuster, G. T., and Quintus-Bosz, A., 1993, Wavepath eikonal traveltime inversion: Theory: Geophysics, 58, no. 9, 1314-1323, doi:10.1190/1.1443514.",
+    "Watanabe, T., Matsuoka, T., and Ashida, Y., 1999, Seismic traveltime tomography using Fresnel volume approach: SEG Technical Program Expanded Abstracts 1999, 1402-1405, doi:10.1190/1.1820777.",
     "Moser, T. J., 1991, Shortest path calculation of seismic rays: Geophysics, 56, no. 1, 59-67, doi:10.1190/1.1442958.",
+};
+
+static const gb_param params_fbtomo[] = {
+    { "surface",   "string", NULL,
+      "the line's profile, rows of (distance, elevation) in metres, "
+      "n1 = 2, the distances rising, or a geometry station table, "
+      "n1 = 6 (x, y, z, s, n, id), its points (s, z) of finite rows "
+      "sorted by s, the first row of each s kept; linear between "
+      "its points and held beyond them; the grid hangs from it and "
+      "its solver's surface is the profile itself (sect. 9); a "
+      "station outside its x range is refused; must be given", NULL, "in" },
+    { "dx",        "float",  NULL,
+      "the grid's spacing in metres, both ways: the grid runs from "
+      "2 dx before the first station to 2 dx or more after the "
+      "last, and from the highest surface of its columns to zmax or "
+      "more below the lowest, each axis whole cells of ncell nodes, "
+      "the nodes above the profile air; must be given", NULL, NULL },
+    { "zmax",      "float",  NULL,
+      "the grid's depth below the lowest surface of its columns, "
+      "metres; must be given", NULL, NULL },
+    { "ncell",     "int",    "4",
+      "the inversion's coarse nodes lie every ncell nodes of the "
+      "grid, 1 or more", NULL, NULL },
+    { "method",    "enum",   "rays",
+      "rays: each pick's ray and its Frechet row, CGLS (Paige and "
+      "Saunders, 1982) on the linearized problem each update, each "
+      "change held to maxdv and each velocity to vmin and vmax "
+      "(sect. 5); adjoint: the gradient from the adjoint of each "
+      "source's march, L-BFGS steps (Nocedal, 1980; Liu and "
+      "Nocedal, 1989) with a backtracking line search of sufficient "
+      "decrease (Armijo, 1966), each value held to vmin and vmax "
+      "(sect. 7), refused with solver=paths", "rays,adjoint", NULL },
+    { "solver",    "enum",   "march",
+      "the solver of every forward, member 0's, the members', the "
+      "checkerboard's and the coverage's, fbtime's (sect. 10): "
+      "march, fast marching, each ray down its time gradient; "
+      "paths, the shortest paths of a graph on the ground nodes "
+      "(Moser, 1991), each ray its path and its row the exact "
+      "derivative of its time, the edges made once for each model "
+      "the inversion marches and shared by the threads; secout='s "
+      "directions are the gradient of each source's field, the "
+      "paths' with paths. method=adjoint and fresnel= are the "
+      "march's and refused with paths. Measured on the two "
+      "synthetic examples (sect. 10), the paths' accuracy did not "
+      "pay for their cost: over the nodes both masks keep, their "
+      "median relative error was 0.5 point below the march's on "
+      "vp_tomography's ci line (9.8 against 10.2 percent; thin "
+      "rays, an ensemble and a checkerboard) and 0.1 below on "
+      "first_arrival_tomography's default run (12.7 against 12.8), "
+      "and 4.5 points above it on its layered run (11.6 against "
+      "7.1, at the same weight, choose=chi's lambda 13.895); over "
+      "each one's own mask it was 1.0 and 0.2 points below the "
+      "march's on the first two (8.6 against 9.6, 13.4 against "
+      "13.6) and 2.2 above on the third (9.9 against 7.7); and the "
+      "paths took 10, 4.7 and 12 times the march's wall time at 4 "
+      "threads (123 s against 12 s on the first)", "march,paths", NULL },
+    { "star",      "int",    "5",
+      "with solver=paths, the node spacings along each axis an edge "
+      "of the graph spans at most, 1 to 10, as fbtime's star=: on "
+      "square nodes in a constant medium a path is at most 0.49 "
+      "percent late at 5 and 0.12 at 10, and the edge table takes 8 "
+      "bytes a node and offset, 40 offsets at 5 and 128 at 10, "
+      "which mem= counts (sect. 10)", NULL, NULL },
+    { "nsub",      "int",    "5",
+      "method=adjoint's quasi-Newton steps per update, each "
+      "lambda's, 1 or more; refused with method=rays, which takes "
+      "none", NULL, NULL },
+    { "sigma",     "float",  "0.002",
+      "the pick uncertainty in seconds where the table has no "
+      "seventh column", NULL, NULL },
+    { "niter",     "int",    "10",
+      "the updates at most, 0 or more; 0 gives the start and its "
+      "residuals; with choose=, each rung's updates too, 1 or more", NULL, NULL },
+    { "lam0",      "float",  "100",
+      "the roughness weight lambda of the first update, "
+      "dimensionless (sect. 5); choose=none's, refused with the "
+      "ladder", NULL, NULL },
+    { "lamfac",    "float",  "2",
+      "lambda is divided by this each update, 1 or more; "
+      "choose=none's, refused with the ladder", NULL, NULL },
+    { "lammin",    "float",  "3",
+      "lambda falls no lower than this; choose=none's, refused with "
+      "the ladder", NULL, NULL },
+    { "hv",        "float",  "0.5",
+      "the weight of the vertical first differences against the "
+      "horizontal ones", NULL, NULL },
+    { "eps",       "float",  "0",
+      "the weight of the model's change from the start, "
+      "dimensionless (sect. 5); with nens 2 or more and "
+      "method=rays, above 0 so that the spread shows what the picks "
+      "leave free (sect. 8)", NULL, NULL },
+    { "huber",     "float",  "0",
+      "the width of Huber's (1964) weights in seconds, 1 within it "
+      "and the width over the residual beyond, recomputed each "
+      "update; 0 weighs every pick 1", NULL, NULL },
+    { "vmin",      "float",  "200",
+      "the least velocity of the model, m/s", NULL, NULL },
+    { "vmax",      "float",  "6000",
+      "the greatest velocity of the model, m/s", NULL, NULL },
+    { "maxdv",     "float",  "0.2",
+      "each update changes a node's slowness by at most this "
+      "fraction of it; with method=adjoint each quasi-Newton step "
+      "does", NULL, NULL },
+    { "start",     "string", NULL,
+      "a Vp grid in m/s to start from in place of the fitted "
+      "gradient, depth on axis 1 and distance on axis 2, float or "
+      "double; it must cover the stations; refused with refractor=", NULL, "in" },
+    { "frame",     "enum",   "elevation",
+      "start='s axis 1: depth below its top_elevation (0 when the "
+      "key is missing), the tool's frame, or depth below the "
+      "surface, hung from it, where top_elevation is not read", "elevation,ground", NULL },
+    { "direct",    "bool",   "true",
+      "the fitted start, v0 + g z', t = (2 / g) asinh(g d / 2 v0) "
+      "fitted to the picks by least squares: y, above the top "
+      "layer's thickness from the intercept time the slower of two "
+      "gradients, the direct waves' (fitted to the picks at or "
+      "below the crossover of a two-line fit) and the joint fit (to "
+      "every pick), and below it the joint fit; the joint fit alone "
+      "where the picks show no direct segment or no distinct top "
+      "layer (two lines fitting them no better than one gradient by "
+      "more than their two more parameters explain, after Schwarz, "
+      "1978); the two-line fit is repeated on the picks to its "
+      "crossover while they show a further layer, and the innermost "
+      "is the top layer's, which the sizing notes use too; n, the "
+      "joint fit alone; it does not apply with start= or "
+      "refractor=, which give the start themselves, and is refused "
+      "when given with either (sect. 5 and 11)", NULL, NULL },
+    { "refractor", "string", NULL,
+      "delaytime's model, n1 = 3 (delay, v2, depth) by its nodes "
+      "along the line, the depth below the surface: a start of two "
+      "layers in place of the fitted gradient, v1= above the depth "
+      "and v2 at it and below, both linear in x between the nodes "
+      "and held beyond them; a node with no v2 above v1= or no "
+      "depth above 0 takes them linear between its usable "
+      "neighbours, counted on stderr, and with none usable the run "
+      "is refused; needs v1=, and refused with start= (sect. 11)", NULL, "in" },
+    { "v1",        "float",  NULL,
+      "with refractor=, the velocity above its depth in m/s, above "
+      "zero, as delaytime's v1=; refused without refractor=", NULL, NULL },
+    { "choose",    "enum",   "none",
+      "the roughness weight lambda: none, the schedule of lam0, "
+      "lamfac and lammin (sect. 5); lcurve and chi, one weight from "
+      "a ladder of nlambda rungs, rung i at lmax (lmin / lmax)^(i / "
+      "(nlambda - 1)), the smoothest first, each niter updates at "
+      "its weight from the rung before it with no stop at chi2 1, "
+      "the start the reference of every one; lcurve takes the rung "
+      "of greatest signed curvature on the points (ln of the misfit "
+      "sqrt(N chi2), ln of the roughness), the L-curve's corner "
+      "(Hansen, 1992), or the middle rung when no interior rung's "
+      "curvature can be computed; chi the smoothest rung of chi2 "
+      "per pick at most 1, or the roughest; the weight is then "
+      "fixed for member 0, every member and the checkerboard (sect. "
+      "11)", "none,lcurve,chi", NULL },
+    { "nlambda",   "int",    "8",
+      "the rungs of choose='s ladder, 3 or more; refused with "
+      "choose=none", NULL, NULL },
+    { "lmax",      "float",  "100",
+      "the smoothest rung's weight, as lam0 is, above lmin; refused "
+      "with choose=none", NULL, NULL },
+    { "lmin",      "float",  "1",
+      "the roughest rung's weight, above zero; refused with "
+      "choose=none", NULL, NULL },
+    { "lcurveout", "string", NULL,
+      "where to write choose='s ladder, (lambda, chi2, roughness) "
+      "by rung, n1 = 3, the smoothest first: each rung's weight, "
+      "its final chi2 per pick, and its final roughness R, the norm "
+      "lambda multiplies, the roughness term being lambda^2 R^2 / 2 "
+      "(sect. 5 and 11); refused with choose=none", NULL, "out" },
+    { "resout",    "string", NULL,
+      "where to write each row's residual at the end, computed less "
+      "observed, in seconds, NaN for a row left out", NULL, "out" },
+    { "misout",    "string", NULL,
+      "where to write chi2 of the start and of each accepted update", NULL, "out" },
+    { "startout",  "string", NULL,
+      "where to write member 0's start model on the grid, m/s, air "
+      "0", NULL, "out" },
+    { "gradout",   "string", NULL,
+      "for tests, method=adjoint only: where to write the gradient "
+      "of J on the coarse nodes at the final model, in m/s, 0 on "
+      "the inactive ones, at the next update's lambda (sect. 7)", NULL, "out" },
+    { "fresnel",   "float",  "0",
+      "a frequency in Hz to widen each pick's row from its ray to "
+      "its Fresnel volume (Schuster and Quintus-Bosz, 1993; "
+      "Watanabe and others, 1999), the nodes whose path through "
+      "them is late by at most half a period, weighted to the ray's "
+      "length, until an update raises chi2 still after six "
+      "halvings, when the run goes on from the model before it with "
+      "thin rays; 0, the thin rays (sect. 6); refused with "
+      "solver=paths", NULL, NULL },
+    { "mem",       "float",  "2000",
+      "the memory in MB the run may be estimated to need; above it "
+      "the run is refused before it starts, and with fresnel= the "
+      "receivers' fields are marched in chunks when not all of them "
+      "fit (sect. 6); with solver=paths the edge table and each "
+      "thread's work in place of the marcher's are counted, and the "
+      "refusal names the table (sect. 10)", NULL, NULL },
+    { "nens",      "int",    "1",
+      "the members of the ensemble, 1 or more: member 0 the plain "
+      "run; member k drawn from seed + k, its start times 1 + phi, "
+      "phi smooth noise of rms pert over lx and lz metres, the "
+      "fitted gradients' v0 and g each within pert of their fit, "
+      "and its picks plus their sigma's noise; vp.rsf is the mean "
+      "of those at or below chimax (sect. 8)", NULL, NULL },
+    { "seed",      "int",    "1",
+      "member k draws its perturbations from seed + k, and the "
+      "checkerboard its noise from seed, so a run repeats exactly: "
+      "xoshiro256** (Blackman and Vigna, 2021) seeded after "
+      "SplitMix (Steele and others, 2014), the normals by Box and "
+      "Muller (1958)", NULL, NULL },
+    { "pert",      "float",  "0.1",
+      "the rms of a member's start perturbation, a fraction of Vp, "
+      "and the range of the fitted gradient's v0 and g about their "
+      "fit; 0 or more and below 1", NULL, NULL },
+    { "lx",        "float",  NULL,
+      "the start perturbation's correlation length along the line, "
+      "metres; four coarse cells, 4 ncell dx, by default", NULL, NULL },
+    { "lz",        "float",  NULL,
+      "the start perturbation's correlation length in depth, "
+      "metres; two coarse cells, 2 ncell dx, by default", NULL, NULL },
+    { "checker",   "int",    "0",
+      "the checkerboard's squares, coarse cells a side, added to "
+      "the mean model, their times inverted from member 0's start; "
+      "0, none", NULL, NULL },
+    { "chkamp",    "float",  "0.1",
+      "the checkerboard's squares are the mean times 1 +- chkamp, "
+      "above 0 and below 1", NULL, NULL },
+    { "covmin",    "float",  "1",
+      "the mask leaves out a node whose coverage is below covmin "
+      "times dx metres", NULL, NULL },
+    { "sdmax",     "float",  "0.05",
+      "the mask leaves out a node whose spread over the mean is "
+      "above sdmax, with nens 2 or more", NULL, NULL },
+    { "chkmin",    "float",  "0.5",
+      "the mask leaves out a node whose checkerboard recovery is "
+      "below chkmin, with checker 1 or more", NULL, NULL },
+    { "twoway",    "bool",   "true",
+      "method=rays only: y, the mask leaves out a node whose "
+      "nearest coarse node is not crossed both by rays with xr > xs "
+      "and by rays with xr < xs, and a note on stderr says when "
+      "that leaves out nearly all the covered ground, as where the "
+      "receivers lie on one side of every shot; n, no rule of "
+      "direction (sect. 8)", NULL, NULL },
+    { "chimax",    "float",  "5",
+      "with nens 2 or more, a member whose final chi2 per pick is "
+      "above chimax is left out of the mean, the spread and the "
+      "checkerboard's model, and named on stderr; with fewer than "
+      "two left the run is refused; above zero", NULL, NULL },
+    { "sdout",     "string", NULL,
+      "where to write the members' standard deviation of Vp in m/s, "
+      "air 0; nens 2 or more", NULL, "out" },
+    { "covout",    "string", NULL,
+      "where to write member 0's coverage in metres: its rays' "
+      "lengths per node, widened with fresnel, or with "
+      "method=adjoint the sensitivity of the picks' times with unit "
+      "weights (sect. 8)", NULL, "out" },
+    { "secout",    "string", NULL,
+      "method=rays only: where to write the number of the six "
+      "30-degree sectors of direction, 0 to 180 degrees, member 0's "
+      "rays fill about each node's nearest coarse node, 0 in the "
+      "air", NULL, "out" },
+    { "wayout",    "string", NULL,
+      "method=rays only: where to write the ways member 0's rays "
+      "cross each node's nearest coarse node: 1 with xr > xs only, "
+      "2 with xr < xs only, 3 both, 0 none and in the air", NULL, "out" },
+    { "chkout",    "string", NULL,
+      "where to write the checkerboard's recovery, the correlation "
+      "over a square about each node between its pattern and the "
+      "recovered relative change, 0 in the air; checker 1 or more", NULL, "out" },
+    { "maskout",   "string", NULL,
+      "where to write the mean model with NaN in the air and on "
+      "each node the mask leaves out (covmin, sdmax, chkmin, "
+      "twoway, agree; sect. 12); with method=adjoint it has no rule "
+      "of direction and keeps ground the picks cross from one side "
+      "only, as a line on stderr says (sect. 8)", NULL, "out" },
+    { "agree",     "string", NULL,
+      "another run's vp.rsf or full=, float or double, on this "
+      "run's grid, as from another start: the mask, for maskout= "
+      "and jvsout='s rows, also leaves out a ground node where its "
+      "value is not above zero or differs from the mean's by more "
+      "than maxdiff times the mean of the two, counted on the "
+      "mask's line as disagreeing; its n1, n2, d1, d2, o1 and o2 "
+      "within 1e-6 of a spacing of this run's and its top_elevation "
+      "within 1e-6 m, else refused before any inversion (sect. 12)", NULL, "in" },
+    { "maxdiff",   "float",  "0.2",
+      "agree='s largest difference, a fraction of the mean of the "
+      "two values, above zero; refused without agree=", NULL, NULL },
+    { "full",      "string", NULL,
+      "where to write the unmasked model for the wave tools, "
+      "acoustic2d and elastic2d: vp.rsf with each air node the "
+      "first ground node below it, on its axes and top_elevation, "
+      "depth down axis 1 from o1 = 0 at the highest surface, in "
+      "m/s, so the model's top is flat at that surface; vs is not "
+      "written; float whatever the picks' type, unlike the other "
+      "outputs, as the wave tools read float only, its values "
+      "vp.rsf's rounded to float (sect. 12)", NULL, "out" },
+    { "jvscells",  "string", NULL,
+      "jointvs' cells for jvsout=, n1 = 5 (ix, iy, x, y, surface "
+      "elevation): a cell's place along the line is (x - line_x0) "
+      "line_ux + (y - line_y0) line_uy when surface= is a geometry "
+      "station table with the four keys, else its x; its elevation "
+      "is not read, jvsdepth's depths being below the profile; "
+      "refused without jvsout= (sect. 12)", NULL, "in" },
+    { "jvsdepth",  "string", NULL,
+      "jvsout='s depths below the profile in metres, a comma list "
+      "of 1 to 32, each above zero; refused without jvsout=", NULL, NULL },
+    { "jvswin",    "float",  NULL,
+      "half the depth window of a jvsout= row in metres, above "
+      "zero; two of the grid's depth spacings, 2 dx, by default; "
+      "refused without jvsout=", NULL, NULL },
+    { "jvsx",      "float",  NULL,
+      "half the window of a jvsout= row along the line in metres, "
+      "above zero; five node spacings, 5 dx, by default; refused "
+      "without jvsout=", NULL, NULL },
+    { "jvsout",    "string", NULL,
+      "where to write rows of P refraction for jointvs, n1 = 7, (f, "
+      "value, sigma, type, mode, cell, depth) = (0, Vp, sigma, 4, "
+      "0, the cell's row in jvscells from 0, the depth), cell by "
+      "cell and depth by depth: of the ground nodes within jvsx "
+      "along the line and jvswin in depth below the profile, a row "
+      "where the mask (maskout='s rules and agree=) keeps one or "
+      "more and half or more, Vp their mean and sigma the larger of "
+      "0.05 and their mean sdout= over vp.rsf, or 0.1 with nens 1; "
+      "with an ensemble at the default sdmax every row's sigma is "
+      "0.05, the mask keeping no node of more spread; jointvs takes "
+      "these rows beside dispersion rows, or alone with its "
+      "mindisp=0; needs jvscells and jvsdepth (sect. 12)", NULL, "out" },
+};
+static const char desc_fbtomo[] =
+    "First-arrival tomography (docs/specs/first-arrival-tomography-v1.md\n"
+    "sect. 5 to 12): a Vp grid under the line from the picks' times, through\n"
+    "" GB_CLI_PREFIX "fbtime's solver, and how far it can be trusted.\n"
+    "\n"
+    "The input is a pick table of n1 = 3, 4, 6 or 7, as " GB_CLI_PREFIX "fbtime reads\n"
+    "it, the seventh column each pick's uncertainty in seconds, else\n"
+    "sigma=. The grid is the tool's own (dx=), under surface='s profile,\n"
+    "and the surface its solver tests is the profile itself (sect. 9): a\n"
+    "station keeps its elevation on it, the band between a column's first\n"
+    "ground node and the profile read at that node's slowness. A station\n"
+    "given no elevation is put on the profile, one above it by at most dx=\n"
+    "is moved down to it and counted, and one higher is refused. Zero\n"
+    "offsets and times not finite or not above zero are left out and\n"
+    "counted, and reciprocal pairs compared.\n"
+    "\n"
+    "The unknowns are slowness on coarse nodes every ncell= nodes, bilinear\n"
+    "onto the grid. The start is v0 + g z' (z' below the surface) fitted to\n"
+    "the picks, from the direct waves through the top layer they show\n"
+    "(direct=), or start=, or delaytime's two layers (refractor= with v1=;\n"
+    "sect. 11).\n"
+    "\n"
+    "Every forward, the members', the checkerboard's and the coverage's\n"
+    "too, is " GB_CLI_PREFIX "fbtime's (sect. 10): fast marching (solver=march, the\n"
+    "default) or shortest paths (solver=paths; Moser, 1991), each ray then\n"
+    "its path. method=adjoint and fresnel= are the march's, refused with\n"
+    "the paths.\n"
+    "\n"
+    "method=rays minimizes the picks' misfit over their uncertainties\n"
+    "(huber=) plus lambda squared times the model's roughness and eps=\n"
+    "squared times its change from the start: each update traces every\n"
+    "pick's ray and solves the linearized problem by CGLS (Paige and\n"
+    "Saunders, 1982), lambda falling from lam0= by lamfac= to lammin= (Zelt\n"
+    "and Barton, 1998). With choose= lambda is one weight instead, the rung\n"
+    "of a ladder from lmax= to lmin= at the L-curve's corner (Hansen, 1992)\n"
+    "or the smoothest of chi2 per pick at most 1 (sect. 11). The run stops\n"
+    "when chi2 per pick reaches 1, or after niter= updates. An update whose\n"
+    "chi2 rises is halved, six times at most, and if it still rises the\n"
+    "run stops at the last accepted model, with updates left and chi2\n"
+    "perhaps well above 1. fresnel= widens the rays to their Fresnel\n"
+    "volumes until an update rises. method=adjoint minimizes the same\n"
+    "objective with the gradient from the adjoint of each source's march\n"
+    "(Leung and Qian, 2006; Taillandier and others, 2009), by L-BFGS steps\n"
+    "(Liu and Nocedal, 1989), nsub= per lambda.\n"
+    "\n"
+    "The measures of trust. nens= runs an ensemble from perturbed starts\n"
+    "and picks; vp.rsf is the mean and sdout= the spread of the members at\n"
+    "or below chimax=. With method=rays and eps=0 the spread below the rays\n"
+    "is the picks' noise alone: eps= above 0 lets it show what the picks\n"
+    "leave free. covout= is member 0's coverage, secout= and wayout= its\n"
+    "rays' directions and ways, chkout= the recovery of a checkerboard\n"
+    "(checker=). maskout= is the mean, NaN in the air and where the\n"
+    "coverage, the spread, the checkerboard, for the rays the ways\n"
+    "(twoway=), or another run (agree=) say the picks do not constrain it.\n"
+    "full= fills the air; jvsout= is for jointvs (sect. 12).\n"
+    "\n"
+    "What no measure shows (sect. 2 and 8): first arrivals cannot see a\n"
+    "slow layer under a fast one; a thin, sharp, slow top layer comes out\n"
+    "too fast while the picks fit and the members agree (12 to 16 percent\n"
+    "on the example's line); method=adjoint's mask, having no rule of\n"
+    "direction, keeps ground crossed from one side only, such as the line\n"
+    "beyond the outermost shots, as a line on stderr says; and on slopes of\n"
+    "30 degrees and more the march's times are late by up to 2.5 percent on\n"
+    "a flank and 12 percent at stations 7 to 14 m up the flank from a\n"
+    "source at its foot, behind the air.\n"
+    "\n"
+    "The outputs are double for a double table and float otherwise, vp.rsf\n"
+    "in m/s, air 0. Every grid has o1 = 0 at the highest surface of its\n"
+    "columns and the header key top_elevation set to that elevation (sect.\n"
+    "1). Sources run in parallel and members one after another,\n"
+    "the same bytes at any thread count. mem= bounds the run's estimated\n"
+    "memory in MB, the paths' edge table included.\n";
+static const char *const usage_fbtomo[] = {
+    "" GB_CLI_PREFIX "fbtomo surface=s.rsf dx=2.5 zmax=50 [ncell=4] [method=rays] [solver=march] [star=5] [nsub=5] [sigma=0.002] [niter=10] [lam0=100] [lamfac=2] [lammin=3] [hv=0.5] [eps=0] [huber=0] [vmin=200] [vmax=6000] [maxdv=0.2] [fresnel=0] [direct=y] [start=v.rsf] [frame=elevation] [refractor=r.rsf] [v1=600] [choose=none] [nlambda=8] [lmax=100] [lmin=1] [lcurveout=l.rsf] [resout=r.rsf] [misout=m.rsf] [startout=v0.rsf] [gradout=g.rsf] [mem=2000] [nens=1] [seed=1] [pert=0.1] [lx=40] [lz=20] [checker=0] [chkamp=0.1] [covmin=1] [sdmax=0.05] [chkmin=0.5] [twoway=y] [chimax=5] [sdout=sd.rsf] [covout=c.rsf] [secout=n.rsf] [wayout=w.rsf] [chkout=k.rsf] [maskout=vm.rsf] [agree=a.rsf] [maxdiff=0.2] [full=f.rsf] [jvscells=c.rsf] [jvsdepth=5,10] [jvswin=5] [jvsx=12.5] [jvsout=j.rsf] picks.rsf vp.rsf",
+    "" GB_CLI_PREFIX "fbtomo surface=surface.rsf dx=2.5 zmax=60 resout=res.rsf misout=chi2.rsf picks.rsf vp.rsf",
+    "" GB_CLI_PREFIX "fbtomo surface=surface.rsf dx=2.5 zmax=60 fresnel=60 picks.rsf vp.rsf",
+    "" GB_CLI_PREFIX "fbtomo surface=surface.rsf dx=2.5 zmax=60 method=adjoint picks.rsf vp.rsf",
+    "" GB_CLI_PREFIX "fbtomo surface=surface.rsf dx=2.5 zmax=60 solver=paths picks.rsf vp.rsf",
+    "" GB_CLI_PREFIX "fbtomo surface=surface.rsf dx=2.5 zmax=60 refractor=model.rsf v1=600 choose=lcurve lcurveout=lcurve.rsf picks.rsf vp.rsf",
+    "" GB_CLI_PREFIX "fbtomo surface=surface.rsf dx=2.5 zmax=60 nens=20 checker=4 sdout=sd.rsf covout=cov.rsf chkout=chk.rsf maskout=vpm.rsf picks.rsf vp.rsf",
+    "" GB_CLI_PREFIX "fbtomo surface=surface.rsf dx=2.5 zmax=60 nens=20 agree=other.rsf maskout=vpm.rsf full=full.rsf jvscells=cells.rsf jvsdepth=5,10,20 jvsout=jvs.rsf picks.rsf vp.rsf",
+};
+static const gb_input inputs_fbtomo[] = {
+    { "picks.rsf", "one", "float or double, n1 = 3, 4, 6 or 7",
+      "the pick table: xs, xr and the time, delaytime's form, the distance |xr - xs| (sect. 11); xs, xr, the distance and the time; or xs, es, xr, er, the distance and the time, elevations in metres; or the same and the time's uncertainty in seconds; stdin when no file is named" },
+    { "surface=s.rsf", "one", "float or double, n1 = 2 or 6",
+      "the line's profile: rows of (distance, elevation) in metres, the distances rising, or a geometry station table" },
+    { "start=v.rsf", "one or none", "float or double; depth on axis 1, distance on axis 2",
+      "a Vp grid in m/s to start from in place of the fitted gradient, on the tool's frame or hung from the surface (frame=)" },
+    { "refractor=r.rsf", "one or none", "float or double, n1 = 3",
+      "delaytime's model, (delay, v2, depth) at each node along the line, the depth below the surface; with v1=, a start of two layers in place of the fitted gradient (sect. 11)" },
+    { "agree=a.rsf", "one or none", "float or double, on this run's grid",
+      "another run's Vp on this run's grid, as from another start: the mask leaves out the ground nodes where the two disagree (sect. 12)" },
+    { "jvscells=c.rsf", "one or none", "float or double, n1 = 5",
+      "jointvs' cells, (ix, iy, x, y, elevation) by cells, for which jvsout= writes its rows (sect. 12)" },
+};
+static const gb_example examples_fbtomo[] = {
+    { "Picks of 1000 m/s under a flat surface give back 1000 m/s",
+      "" GB_CLI_PREFIX "math n1=2 n2=2 d1=1 d2=1 result=\"500*x2*(1-x1)\" > s.rsf\n" GB_CLI_PREFIX "math n1=1 n2=8 d2=1 result=\"500*floor(x2/4)\" > xs.rsf\n" GB_CLI_PREFIX "math n1=1 n2=8 d2=1 result=\"125*(x2-4*floor(x2/4)+1-floor(x2/4))\" > xr.rsf\n" GB_CLI_PREFIX "math xs=xs.rsf xr=xr.rsf result=\"abs(xr-xs)\" < xs.rsf > d.rsf\n" GB_CLI_PREFIX "math d=d.rsf result=\"d/1000\" < d.rsf > t.rsf\n" GB_CLI_PREFIX "cat axis=1 xs.rsf xr.rsf d.rsf t.rsf > p.rsf\n" GB_CLI_PREFIX "fbtomo surface=s.rsf dx=2.5 zmax=20 p.rsf vp.rsf 2>/dev/null\n" GB_CLI_PREFIX "attr vp.rsf",
+      "mean = 1000", 0,
+      NULL, NULL },
+    { "By shortest paths, solver=paths: a receiver 30 m along and 12 m down from its source on 1000 m/s, its residual at the start against a pick of 30 ms, 2.311 ms, the straight line's 32.31 ms less 30 (the march gives 2.277 ms, 0.1 percent early)",
+      "" GB_CLI_PREFIX "math n1=2 n2=2 d1=1 d2=1 result=\"500*x2*(1-x1)\" > s.rsf\n" GB_CLI_PREFIX "math n1=21 n2=501 d1=1 d2=1 result=1000 > v.rsf\n" GB_CLI_PREFIX "spike n1=6 nsp=5 k1=1,3,4,5,6 mag=100,130,-12,32.31,0.03 > p.rsf\n" GB_CLI_PREFIX "fbtomo surface=s.rsf dx=1 zmax=20 niter=0 start=v.rsf solver=paths \\\n    resout=r.rsf p.rsf vp.rsf 2>/dev/null\n" GB_CLI_PREFIX "disfil < r.rsf",
+      "0:  0.0023109894", 0,
+      NULL, NULL },
+    { "An inversion cell holds one node or more",
+      "" GB_CLI_PREFIX "math n1=2 n2=2 d1=1 d2=1 result=\"500*x2*(1-x1)\" > s.rsf\n" GB_CLI_PREFIX "fbtomo surface=s.rsf dx=2.5 zmax=20 ncell=0 p.rsf vp.rsf",
+      "fbtomo: ncell= is 1 or more, and dx= and zmax= above zero (docs/specs/first-arrival-tomography-v1.md sect. 5)", 1,
+      NULL, NULL },
+    { "The spread needs an ensemble of two members or more",
+      "" GB_CLI_PREFIX "math n1=2 n2=2 d1=1 d2=1 result=\"500*x2*(1-x1)\" > s.rsf\n" GB_CLI_PREFIX "fbtomo surface=s.rsf dx=2.5 zmax=20 sdout=sd.rsf p.rsf vp.rsf",
+      "fbtomo: sdout= is the spread of an ensemble, which needs nens= of 2 or more (docs/specs/first-arrival-tomography-v1.md sect. 8)", 1,
+      NULL, NULL },
+    { "A layered start from delaytime's refractor needs the velocity above it",
+      "" GB_CLI_PREFIX "math n1=2 n2=2 d1=1 d2=1 result=\"500*x2*(1-x1)\" > s.rsf\n" GB_CLI_PREFIX "fbtomo surface=s.rsf dx=2.5 zmax=20 refractor=r.rsf p.rsf vp.rsf",
+      "fbtomo: refractor= is delaytime's model and needs v1=, the velocity above it, m/s (docs/specs/first-arrival-tomography-v1.md sect. 11)", 1,
+      NULL, NULL },
+};
+static const char *const refs_fbtomo[] = {
+    "Zelt, C. A., and Barton, P. J., 1998, Three-dimensional seismic refraction tomography: A comparison of two methods applied to data from the Faeroe Basin: Journal of Geophysical Research, 103, no. B4, 7187-7210, doi:10.1029/97JB03536.",
+    "Paige, C. C., and Saunders, M. A., 1982, LSQR: An algorithm for sparse linear equations and sparse least squares: ACM Transactions on Mathematical Software, 8, no. 1, 43-71, doi:10.1145/355984.355989.",
+    "Huber, P. J., 1964, Robust estimation of a location parameter: Annals of Mathematical Statistics, 35, 73-101, doi:10.1214/aoms/1177703732.",
+    "Schuster, G. T., and Quintus-Bosz, A., 1993, Wavepath eikonal traveltime inversion: Theory: Geophysics, 58, no. 9, 1314-1323, doi:10.1190/1.1443514.",
+    "Watanabe, T., Matsuoka, T., and Ashida, Y., 1999, Seismic traveltime tomography using Fresnel volume approach: SEG Technical Program Expanded Abstracts 1999, 1402-1405, doi:10.1190/1.1820777.",
+    "Leung, S., and Qian, J., 2006, An adjoint state method for three-dimensional transmission traveltime tomography using first-arrivals: Communications in Mathematical Sciences, 4, no. 1, 249-266, doi:10.4310/CMS.2006.v4.n1.a10.",
+    "Taillandier, C., Noble, M., Chauris, H., and Calandra, H., 2009, First-arrival traveltime tomography based on the adjoint-state method: Geophysics, 74, no. 6, WCB1-WCB10, doi:10.1190/1.3250266.",
+    "Blackman, D., and Vigna, S., 2021, Scrambled linear pseudorandom number generators: ACM Transactions on Mathematical Software, 47, no. 4, 1-32, doi:10.1145/3460772.",
+    "Steele, G. L., Lea, D., and Flood, C. H., 2014, Fast splittable pseudorandom number generators: Proceedings of the 2014 ACM International Conference on Object Oriented Programming Systems Languages & Applications, 453-472, doi:10.1145/2660193.2660195.",
+    "Box, G. E. P., and Muller, M. E., 1958, A note on the generation of random normal deviates: Annals of Mathematical Statistics, 29, no. 2, 610-611, doi:10.1214/aoms/1177706645.",
+    "Schwarz, G., 1978, Estimating the dimension of a model: The Annals of Statistics, 6, no. 2, 461-464, doi:10.1214/aos/1176344136.",
+    "Nocedal, J., 1980, Updating quasi-Newton matrices with limited storage: Mathematics of Computation, 35, no. 151, 773-782, doi:10.1090/S0025-5718-1980-0572855-7.",
+    "Liu, D. C., and Nocedal, J., 1989, On the limited memory BFGS method for large scale optimization: Mathematical Programming, 45, no. 1-3, 503-528, doi:10.1007/BF01589116.",
+    "Armijo, L., 1966, Minimization of functions having Lipschitz continuous first partial derivatives: Pacific Journal of Mathematics, 16, no. 1, 1-3, doi:10.2140/pjm.1966.16.1.",
+    "Moser, T. J., 1991, Shortest path calculation of seismic rays: Geophysics, 56, no. 1, 59-67, doi:10.1190/1.1442958.",
+    "Hansen, P. C., 1992, Analysis of discrete ill-posed problems by means of the L-curve: SIAM Review, 34, no. 4, 561-580, doi:10.1137/1034115.",
 };
 
 static const gb_param params_picktable[] = {
@@ -594,6 +1069,12 @@ const gb_tool gb_tools[] = {
       inputs_fbtime, NP(inputs_fbtime),
       examples_fbtime, NP(examples_fbtime),
       refs_fbtime, NP(refs_fbtime), 0, gb_tool_fbtime, NULL },
+    { "fbtomo",   "First-arrival tomography: a 2-D Vp grid under a line with topography from a pick table.",
+      desc_fbtomo, usage_fbtomo, NP(usage_fbtomo),
+      params_fbtomo, NP(params_fbtomo),
+      inputs_fbtomo, NP(inputs_fbtomo),
+      examples_fbtomo, NP(examples_fbtomo),
+      refs_fbtomo, NP(refs_fbtomo), 0, gb_tool_fbtomo, NULL },
     { "picktable","First breaks joined to the source and receiver positions, as a table of picks.",
       desc_picktable, usage_picktable, NP(usage_picktable),
       params_picktable, NP(params_picktable),
