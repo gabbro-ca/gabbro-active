@@ -177,6 +177,202 @@ static const char *const refs_directvel[] = {
     "Huber, P. J., 1964, Robust estimation of a location parameter: Annals of Mathematical Statistics, 35, 73-101, doi:10.1214/aoms/1177703732.",
 };
 
+static const gb_param params_fbtime[] = {
+    { "picks",      "string", NULL,
+      "the pick table; must be given: n1 = 4 (xs, xr, the distance, "
+      "the time), as picktable writes it; n1 = 6 (xs, es, xr, er, "
+      "the distance, the time), e an elevation in metres, up; or n1 "
+      "= 7, the same and the time's uncertainty in seconds, which "
+      "is carried through", NULL, "in" },
+    { "surface",    "string", NULL,
+      "the line's profile, rows of (distance, elevation), n1 = 2, "
+      "the distances rising, or a geometry station table, n1 = 6 (s "
+      "and z its distance and elevation); linear between its points "
+      "and held beyond them. The surface is then the profile "
+      "itself, and a station keeps its elevation on it: the band "
+      "between a column's first ground node and the profile is "
+      "ground, read at that node's slowness. A column whose first "
+      "ground node lies above the profile, or more than d1 below "
+      "it, is refused, and so is a station above the grid's first "
+      "row, which holds no time above it (sect. 9). Without it the "
+      "surface is the grid's own", NULL, "in" },
+    { "solver",     "enum",   "march",
+      "march: fast marching (Sethian, 1996), the rays down its time "
+      "gradient and its adjoint for gradout= (sect. 2 to 4); paths: "
+      "the shortest paths of a graph on the ground nodes (Moser, "
+      "1991), each ray its path and its row the exact derivative of "
+      "its time, with no adjoint, order= or r0= (sect. 10). A path "
+      "goes around a pocket of air below the surface as the march "
+      "does, its edge where a point's nearest node is air, half a "
+      "spacing inside the march's obstacle, which reaches the "
+      "ground nodes next to the pocket, so near one the two solvers "
+      "differ by that much", "march,paths", NULL },
+    { "star",       "int",    "5",
+      "with solver=paths, the node spacings along each axis an edge "
+      "of the graph spans at most, 1 to 10: each ground node is "
+      "joined to the nodes at every offset (di, dj) of |di| and "
+      "|dj| at most star and greatest common divisor 1, 4 of them a "
+      "way at star=1, 40 at 5 and 128 at 10. On square nodes a path "
+      "in a constant medium is at most 1 / cos(arctan(1 / star) / "
+      "2) - 1 late: 2.7 percent at 2, 0.49 at 5, 0.12 at 10; the "
+      "edge table takes 8 bytes a node and offset (sect. 10)", NULL, NULL },
+    { "order",      "int",    "2",
+      "the march's upwind stencil: 2, second order where the nodes "
+      "allow it, or 1; refused with solver=paths", NULL, NULL },
+    { "r0",         "float",  "6",
+      "the radius of the march's straight-ray start in node "
+      "spacings, the larger of d1 and d2, at least 1; a time within "
+      "it is the straight ray's, and beyond it the stencil's error "
+      "falls as the spacing over r0, so r0=3 leaves the times early "
+      "by up to 1.4 percent a few nodes out and the march first "
+      "order (sect. 2); give less where a sharp change of velocity "
+      "lies that close to a source; refused with solver=paths", NULL, NULL },
+    { "air",        "float",  "0",
+      "a node whose velocity is at most this, or not finite, is "
+      "air, m/s; 0 or more", NULL, NULL },
+    { "mem",        "float",  "2000",
+      "with solver=paths, the memory in MB the paths may be "
+      "estimated to need: the edge table, and each thread's times, "
+      "paths, heap and field; above it the run is refused before "
+      "they are made (sect. 10)", NULL, NULL },
+    { "fieldout",   "string", NULL,
+      "where to write the time field of each source, (n1, n2, the "
+      "sources) in the order the sources first appear, seconds, "
+      "double for a double grid and float otherwise", NULL, "out" },
+    { "covout",     "string", NULL,
+      "where to write the rays' coverage, each node's sum over the "
+      "picks of its weight in their rows, metres of ray, on the "
+      "grid's axes (sect. 3), with either solver", NULL, "out" },
+    { "frechetout", "string", NULL,
+      "where to write each pick's Frechet row, for tests: triplets "
+      "(the pick's row from 0, the node ix n1 + iz, the weight in "
+      "metres), n1 = 3, double; fbtime_failed names the rows whose "
+      "ray failed (sect. 3)", NULL, "out" },
+    { "gradout",    "string", NULL,
+      "where to write, for tests, the gradient of the picks' times "
+      "summed with the weights of wts= by each ground node's "
+      "slowness, metres, on the grid's axes, double for a double "
+      "grid and float otherwise; the discrete adjoint of the march, "
+      "exact for its own updates (sect. 4); refused with "
+      "solver=paths", NULL, "out" },
+    { "wts",        "string", NULL,
+      "the weight of each pick in gradout='s sum, one value per "
+      "pick in row order, float or double, any shape; 1 for every "
+      "pick when not given; needs gradout=, and is refused with "
+      "solver=paths (sect. 4)", NULL, "in" },
+};
+static const char desc_fbtime[] =
+    "The forward step of first-arrival tomography\n"
+    "(docs/specs/first-arrival-tomography-v1.md sect. 2): the time of the\n"
+    "first arrival at every pick of a pick table, through a 2-D Vp grid, by\n"
+    "fast marching (solver=march, the default) or by shortest paths\n"
+    "(solver=paths, sect. 10).\n"
+    "\n"
+    "The grid is Vp in m/s, depth below top_elevation on axis 1 and\n"
+    "distance on axis 2 (vel.rsf's doc), any element type read as double.\n"
+    "A node is air when its velocity is not finite or at most air=, and the\n"
+    "rest is ground; the surface is each column's first ground node, linear\n"
+    "between columns, or surface='s profile (sect. 9). picks= is the pick\n"
+    "table, n1 = 4 (as picktable writes it), 6 or 7 (picks='s doc). A\n"
+    "station of the n1 = 4 form, or one whose elevation is NaN, is on the\n"
+    "surface at its x. The sources are the distinct placed (xs, depth) of\n"
+    "the rows, in the order they first appear.\n"
+    "\n"
+    "With the march the times are solved by fast marching (Sethian, 1996)\n"
+    "through the ground alone, the air masked: order=2 takes the\n"
+    "second-order upwind stencil (Sethian, 1999) where the nodes allow it,\n"
+    "order=1 the first. The march starts from straight rays: each ground\n"
+    "node within r0= node spacings of the source (the larger of d1 and d2)\n"
+    "whose segment to the source stays in the ground takes the segment's\n"
+    "length times the mean slowness of 24 midpoints on it, read\n"
+    "bilinearly, an air node read as the first ground node below it; a\n"
+    "node whose segment crosses the air is left to the march, so no start\n"
+    "time crosses the air. The start is the march's limit near a source:\n"
+    "within r0 a time is the straight ray's, whatever lies between (r0='s\n"
+    "doc). The default r0=6 holds the times within 0.4 percent on flat\n"
+    "ground; on slopes of 30 degrees and more they are late by up to 2.5\n"
+    "percent on a flank and 12 percent up the flank from a source at its\n"
+    "foot. A station's time is read bilinearly from its source's field.\n"
+    "\n"
+    "With the paths they are the shortest paths (Moser, 1991) of a graph\n"
+    "on the ground nodes, each joined to the nodes at every primitive\n"
+    "offset of up to star= node spacings along each axis; an edge's time is\n"
+    "its length times the mean slowness of its 24 midpoints, read as the\n"
+    "start's are, taken only when they are all in the ground. A station is\n"
+    "joined to the ground nodes within star= of it the same way, and its\n"
+    "time is its best join. On square nodes in a constant medium a path is\n"
+    "never early and at most 0.49 percent late at star=5 (star='s doc).\n"
+    "\n"
+    "Then each air node takes the time of the first ground node below it,\n"
+    "risen at its column's gradient (sect. 9); a node with no time\n"
+    "otherwise (no ground below it, ground no path reaches) takes the\n"
+    "field's largest time.\n"
+    "\n"
+    "The output is the table as it came, the time column replaced by the\n"
+    "computed time: the same n1, the same type, the rows in order.\n"
+    "fieldout= writes the fields. The sources run in parallel, the same\n"
+    "bytes at any thread count. Refused before anything is written: a\n"
+    "station outside the grid's x range, over a column with no ground, in\n"
+    "the air, or above or below the grid; a table of n1 other than 4, 6 or\n"
+    "7; a grid with no ground; a parameter outside its range (its doc);\n"
+    "with the paths, order=, r0=, gradout= and wts=, and paths estimated\n"
+    "above mem=.\n"
+    "One line on stderr gives the picks, the sources and the grid.\n"
+    "\n"
+    "With covout= or frechetout= each pick's ray is traced too (sect. 3).\n"
+    "With the march it steps from the receiver down the time gradient,\n"
+    "straight to the source within r0= node spacings of it, its length\n"
+    "spread over the four nodes about each step's midpoint; a ray that\n"
+    "passes 20 extents of the grid, stalls or steps into the air is\n"
+    "replaced by the straight segment, and one line on stderr counts\n"
+    "those. With the paths a ray is its path, its row the exact derivative\n"
+    "of its time. covout= writes each node's sum of the rows' weights,\n"
+    "metres of ray; frechetout= the rows, for tests.\n"
+    "\n"
+    "gradout= writes, for tests, the gradient of the times weighted by\n"
+    "wts= by each node's slowness, in metres: the march's own updates\n"
+    "differentiated and walked back (sect. 4; the adjoint state of Leung\n"
+    "and Qian, 2006).\n";
+static const char *const usage_fbtime[] = {
+    "" GB_CLI_PREFIX "fbtime picks=p.rsf [surface=s.rsf] [solver=march] [star=5] [order=2] [r0=6] [air=0] [mem=2000] [fieldout=f.rsf] [covout=c.rsf] [frechetout=k.rsf] [gradout=g.rsf] [wts=w.rsf] vel.rsf times.rsf",
+    "" GB_CLI_PREFIX "fbtime picks=picks.rsf fieldout=fields.rsf vp.rsf times.rsf",
+    "" GB_CLI_PREFIX "fbtime picks=picks.rsf solver=paths covout=coverage.rsf vp.rsf times.rsf",
+};
+static const gb_input inputs_fbtime[] = {
+    { "vel.rsf", "one", "any real type, read as double; depth on axis 1, distance on axis 2",
+      "the Vp grid in m/s, depth below top_elevation (0 when the key is missing) on axis 1 and distance along the line on axis 2, metres; stdin when no file is named" },
+    { "picks=p.rsf", "one", "float or double, n1 = 4, 6 or 7",
+      "the pick table: xs, xr, the distance and the time; or xs, es, xr, er, the distance and the time, elevations in metres; or the same and the time's uncertainty" },
+    { "surface=s.rsf", "one or none", "float or double, n1 = 2 or 6",
+      "the line's profile: rows of (distance, elevation) in metres, the distances rising, or a geometry station table; without it the surface is the grid's own" },
+    { "wts=w.rsf", "one or none", "float or double, one value per pick",
+      "the weight of each pick in gradout='s sum, in row order; with gradout= only" },
+};
+static const gb_example examples_fbtime[] = {
+    { "A source and a receiver 30 m apart on 1000 m/s, 30 ms",
+      "" GB_CLI_PREFIX "math n1=21 n2=41 d1=1 d2=1 result=1000 > v.rsf\n" GB_CLI_PREFIX "math n1=4 n2=1 d1=1 result=\"30*x1*(3-x1)/2\" > p.rsf\n" GB_CLI_PREFIX "fbtime picks=p.rsf v.rsf t.rsf 2>/dev/null\n" GB_CLI_PREFIX "window f1=3 n1=1 t.rsf | " GB_CLI_PREFIX "disfil",
+      "0:          0.03", 0,
+      NULL, NULL },
+    { "A receiver 30 m along and 12 m down from the source on 1000 m/s, 32.31 m away: the march, 0.1 percent early",
+      "" GB_CLI_PREFIX "math n1=21 n2=41 d1=1 d2=1 result=1000 > v.rsf\n" GB_CLI_PREFIX "spike n1=6 nsp=3 k1=3,4,5 mag=30,-12,30 > p.rsf\n" GB_CLI_PREFIX "fbtime picks=p.rsf v.rsf t.rsf 2>/dev/null\n" GB_CLI_PREFIX "window f1=5 n1=1 t.rsf | " GB_CLI_PREFIX "disfil",
+      "0:   0.032277312", 0,
+      NULL, NULL },
+    { "The same by shortest paths of star=1, whose edges run along the axes and the diagonals only: 8.2 percent late (star=5, the default, has the offset of 2 nodes down and 5 along, and gives the straight line's 32.31 ms)",
+      "" GB_CLI_PREFIX "math n1=21 n2=41 d1=1 d2=1 result=1000 > v.rsf\n" GB_CLI_PREFIX "spike n1=6 nsp=3 k1=3,4,5 mag=30,-12,30 > p.rsf\n" GB_CLI_PREFIX "fbtime picks=p.rsf solver=paths star=1 v.rsf t.rsf 2>/dev/null\n" GB_CLI_PREFIX "window f1=5 n1=1 t.rsf | " GB_CLI_PREFIX "disfil",
+      "0:   0.034970563", 0,
+      NULL, NULL },
+    { "A station must lie over the grid",
+      "" GB_CLI_PREFIX "math n1=21 n2=41 d1=1 d2=1 result=1000 > v.rsf\n" GB_CLI_PREFIX "math n1=4 n2=1 d1=1 result=\"60*x1*(3-x1)/2\" > p.rsf\n" GB_CLI_PREFIX "fbtime picks=p.rsf v.rsf t.rsf",
+      "fbtime: the receiver of row 1, at x = 60 m, lies outside the grid's x range, 0 to 40 m (docs/specs/first-arrival-tomography-v1.md sect. 2)", 1,
+      NULL, NULL },
+};
+static const char *const refs_fbtime[] = {
+    "Sethian, J. A., 1996, A fast marching level set method for monotonically advancing fronts: Proceedings of the National Academy of Sciences, 93, no. 4, 1591-1595, doi:10.1073/pnas.93.4.1591.",
+    "Sethian, J. A., 1999, Level Set Methods and Fast Marching Methods, second edition: Cambridge University Press (the second-order upwind stencil).",
+    "Leung, S., and Qian, J., 2006, An adjoint state method for three-dimensional transmission traveltime tomography using first-arrivals: Communications in Mathematical Sciences, 4, no. 1, 249-266, doi:10.4310/CMS.2006.v4.n1.a10.",
+    "Moser, T. J., 1991, Shortest path calculation of seismic rays: Geophysics, 56, no. 1, 59-67, doi:10.1190/1.1442958.",
+};
+
 static const gb_param params_picktable[] = {
     { "xs",   "string", NULL,
       "the sources' positions along the line, metres, one per "
@@ -392,6 +588,12 @@ const gb_tool gb_tools[] = {
       inputs_directvel, NP(inputs_directvel),
       examples_directvel, NP(examples_directvel),
       refs_directvel, NP(refs_directvel), 0, gb_tool_directvel, NULL },
+    { "fbtime",   "First-arrival times through a 2-D Vp grid with topography, by fast marching or shortest paths, at the picks of a pick table.",
+      desc_fbtime, usage_fbtime, NP(usage_fbtime),
+      params_fbtime, NP(params_fbtime),
+      inputs_fbtime, NP(inputs_fbtime),
+      examples_fbtime, NP(examples_fbtime),
+      refs_fbtime, NP(refs_fbtime), 0, gb_tool_fbtime, NULL },
     { "picktable","First breaks joined to the source and receiver positions, as a table of picks.",
       desc_picktable, usage_picktable, NP(usage_picktable),
       params_picktable, NP(params_picktable),
