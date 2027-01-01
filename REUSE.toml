@@ -39,3 +39,9 @@ path = [
 ]
 SPDX-FileCopyrightText = "2026 The gabbro authors"
 SPDX-License-Identifier = "Apache-2.0"
+
+## the examples' configs, JSON, with no room for a header.
+[[annotations]]
+path = ["examples/*/config*.json"]
+SPDX-FileCopyrightText = "2026 The gabbro authors"
+SPDX-License-Identifier = "Apache-2.0"

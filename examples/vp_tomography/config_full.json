@@ -1,0 +1,22 @@
+{
+  "line":      {"dx": 2.5, "ncell": 4, "zmax": 300.0, "fine": 4},
+  "stations":  {"r0": 0.0, "r1": 2000.0, "dr": 5.0, "s0": 200.0, "s1": 1800.0, "ds": 10.0},
+  "relief":    {"hill":   {"x": 550.0, "w": 250.0, "a": 25.0},
+                "valley": {"x": 1450.0, "w": 250.0, "a": 25.0}},
+  "weather":   {"vtop": 500.0, "vbase": 900.0, "hmin": 5.0, "hmax": 20.0, "hend": 12.5},
+  "refractor": {"v": 2000.0, "g": 2.0},
+  "fault":     {"x": 1080.0, "dip": 70.0, "throw": 15.0},
+  "block":     {"x0": 1300.0, "x1": 1450.0, "z0": 60.0, "z1": 100.0, "v": 3000.0},
+  "fast":      {"z": 130.0, "h": 25.0, "v": 2500.0},
+  "hidden":    {"h": 10.0, "v": 1200.0},
+  "deep":      {"v": 3200.0, "g": 0.0},
+  "noise":     {"sd": 0.001, "seed": 20261228},
+  "invert":    {"sigma": 0.001, "lamfac": 1.5, "niter": 25, "eps": 1.0, "nens": 20, "seed": 1,
+                "pert": 0.05, "lx": 160.0, "lz": 60.0, "checker": 2, "fresnel": 0.0,
+                "mem": 2000, "cpus": 4,
+                "adjoint": {"nens": 8, "niter": 40, "nsub": 10}},
+  "mask":      {"covmin": 1.0, "sdmax": 0.05, "chkmin": 0.5},
+  "check":     {"report_only": {
+                  "single":     "below 50 m, where 77415 of the 84033 masked nodes lie, the single unmasked run is 7.11 percent off (1.59 times `mean`'s 4.46): the nodes the mask leaves out there are unconstrained but, from this start, not far wrong, so the ratio cannot show what the mask is for; in the top 50 m it is 15.08 percent, 3.38 times"}},
+  "figure":    {"vlim": [400.0, 3400.0], "ve": 2.0, "width": 12.0, "dpi": 100}
+}

@@ -1,0 +1,20 @@
+{
+  "line":      {"dx": 2.5, "ncell": 4, "zmax": 250.0, "fine": 4},
+  "stations":  {"r0": 0.0, "r1": 600.0, "dr": 10.0, "s0": 60.0, "s1": 540.0, "ds": 20.0},
+  "relief":    {"hill":   {"x": 170.0, "w": 80.0, "a": 10.0},
+                "valley": {"x": 440.0, "w": 80.0, "a": 10.0}},
+  "weather":   {"vtop": 500.0, "vbase": 900.0, "hmin": 5.0, "hmax": 20.0, "hend": 12.5},
+  "refractor": {"v": 2000.0, "g": 4.0},
+  "fault":     {"x": 320.0, "dip": 70.0, "throw": 15.0},
+  "block":     {"x0": 400.0, "x1": 460.0, "z0": 35.0, "z1": 55.0, "v": 3000.0},
+  "fast":      {"z": 60.0, "h": 15.0, "v": 2500.0},
+  "hidden":    {"h": 10.0, "v": 1200.0},
+  "deep":      {"v": 3200.0, "g": 0.0},
+  "noise":     {"sd": 0.001, "seed": 20261228},
+  "invert":    {"sigma": 0.001, "lamfac": 2.0, "niter": 30, "eps": 1.0, "nens": 4, "seed": 1,
+                "pert": 0.1, "lx": 80.0, "lz": 40.0, "checker": 2, "fresnel": 120.0,
+                "mem": 2000, "cpus": 4,
+                "adjoint": {"nens": 4, "niter": 30, "nsub": 5}},
+  "mask":      {"covmin": 1.0, "sdmax": 0.05, "chkmin": 0.5},
+  "figure":    {"vlim": [400.0, 3400.0], "ve": 2.0, "width": 10.0, "dpi": 100}
+}

@@ -1,0 +1,14 @@
+{
+  "stations":   {"nrec": 60, "drec": 2.0, "nsrc": 15, "dsrc": 8.0, "x0src": 1.0},
+  "relief":     {"e0": 100.0, "waves": [[1.5, 90.0, 0.0], [0.6, 31.0, 1.0]]},
+  "overburden": {"v0": 400.0, "grad": 40.0},
+  "refractor":  {"v": 2400.0, "h0": 8.0, "dh": 2.0, "w": 80.0, "phase": 0.5},
+  "seen":       {"x0": 54.0, "x1": 66.0, "h": 6.0, "v": 1500.0},
+  "hidden":     {"x0": 20.0, "x1": 44.0, "top": 8.0, "bottom": 14.0, "v": 1200.0},
+  "truth":      {"d": 0.25, "zmax": 46.0, "pad": 4.0},
+  "noise":      {"sd": 0.001, "seed": 84},
+  "layered":    {"xhead": 30.0, "v1": 600.0, "v0": 2000.0, "ddel": 8.0, "dslo": 40.0},
+  "invert":     {"dx": 1.0, "ncell": 1, "zmax": 40.0, "sigma": 0.001, "choose": "chi",
+                 "cpus": 4},
+  "agree":      {"maxdiff": 0.2}
+}
