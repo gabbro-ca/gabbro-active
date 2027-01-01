@@ -116,11 +116,13 @@ T4, misout= is non-increasing over the first three iterations, and
 resout= is NaN exactly at the rows left out: T2's zero offsets, a
 time of NaN and a time below zero.
 T5, out of bounds: T2's picks with 20 ms of seeded noise and
-vmax=1500 at sigma=0.0005. The run finishes, stderr counts clipped
+vmax=950 at sigma=0.0005. The run finishes, stderr counts clipped
 nodes (more than none), and every ground node of the output is finite
-and within [vmin, vmax]. (Review Focus 3) The noise explains the two
-lines' better fit, so the picks show no distinct top layer and the
-start is the joint fit.
+and within [vmin, vmax]. (Review Focus 3) The start lies within
+vmax= and the first update alone clips, so the count does not depend
+on where the noisy run stops. The noise explains the two lines'
+better fit, so the picks show no distinct top layer and the start is
+the joint fit.
 T6, zero offset and reciprocity: 1000 m/s under a flat surface, a pick
 with xs == xr left out and counted, and five reciprocal pairs, one off
 by 10 ms, give the line of 5 pairs, rms 4.472 ms, 1 beyond 3 sigma.
@@ -1577,32 +1579,45 @@ def t9_six_halvings(h, c):
           f'{sec:.2f} s')
 
 
+T5_VMAX = 950.0        # [m/s] above the start's fastest node, below the first update's
+
+
 def t5_bounds(h, c):
     rows = c['rows'].copy()
     ok   = ~c['left']
     rows[ok, 5] += np.random.default_rng(5).normal(0.0, 0.02, ok.sum())
     rows[ok, 5] = np.abs(rows[ok, 5]) + 1e-3
-    args = [f'surface={c["surface"]}'] + T2_ARGS + ['vmax=1500']
-    vp, _, p, sec = run(h, rows, args)
+    args = [f'surface={c["surface"]}'] + T2_ARGS + [f'vmax={T5_VMAX:g}']
+    clip = re.compile(rf'fbtomo: (\d+) node values? clipped to vmin=200 or vmax={T5_VMAX:g} ')
+    vp, s, p, sec = run(h, rows, args, outs=('startout',))
     err = p.stderr.decode()
-    h.check('T5 runs with noise of 20 ms and vmax=1500', vp is not None, err)
+    h.check(f'T5 runs with noise of 20 ms and vmax={T5_VMAX:g}', vp is not None, err)
     if vp is None:
         return
-    m  = re.search(r'fbtomo: (\d+) node values? clipped to vmin=200 or vmax=1500', err)
+    m  = clip.search(err)
     nc = int(m.group(1)) if m else -1
     h.check('T5 stderr counts clipped nodes, more than none', nc > 0, err)
     gv = vp[c['gnd']]
     h.check('T5 every ground node finite and within [vmin, vmax]',
-            np.all(np.isfinite(gv)) and gv.min() >= 200.0 and gv.max() <= 1500.0,
+            np.all(np.isfinite(gv)) and gv.min() >= 200.0 and gv.max() <= T5_VMAX,
             f'{gv.min()} {gv.max()}')
+    ## the bound bites in the first update, so the count does not hang on
+    ## where the noisy run stops
+    sv = s['startout'][c['gnd']]
+    v1, _, p1, _ = run(h, rows, [a for a in args if not a.startswith('niter=')] + ['niter=1'])
+    m1 = clip.search(p1.stderr.decode())
+    n1 = int(m1.group(1)) if m1 else -1
+    h.check('T5 the start lies within vmax=, and the first update alone clips more than none',
+            sv.max() < T5_VMAX and v1 is not None and n1 > 0,
+            f'the start to {sv.max()}; {p1.stderr.decode()}')
     ## the noise explains the two lines' better fit (Schwarz's criterion)
     nl = NO_LAYER.search(err)
     sj = re.search(r"fbtomo: the start v = (\S+) \+ (\S+) z' m/s, z' the depth below the surface, "
                    r"fitted to", err)
     h.check('T5 the noisy picks show no distinct top layer, the start the joint fit',
             nl is not None and sj is not None, err)
-    print(f'  T5 {nc} values clipped; ground Vp {gv.min():.1f} to {gv.max():.1f} m/s '
-          f'([200, 1500]); the start: '
+    print(f'  T5 {nc} values clipped, {n1} in the first update; ground Vp {gv.min():.1f} to '
+          f'{gv.max():.1f} m/s ([200, {T5_VMAX:g}]), the start\'s to {sv.max():.1f}; the start: '
           + (f'the joint fit, v0 {sj.group(1)} m/s, n ln(SSR_joint / SSR_two) {nl.group(1)} '
              f'against 2 ln n {nl.group(2)}' if nl and sj else 'not the joint fit')
           + f'; {sec:.2f} s')

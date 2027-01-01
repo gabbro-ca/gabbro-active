@@ -1220,15 +1220,23 @@ start=; a run above mem=.
   T3), and resout= NaN exactly at the rows left out: T2's 21 zero
   offsets, a NaN time and a time below zero, counted on their line.
 - T5, out of bounds: T2's picks with 20 ms of seeded noise at
-  sigma=0.0005 and vmax=1500. The run finishes, stderr counts the
+  sigma=0.0005 and vmax=950. The run finishes, stderr counts the
   values clipped (more than none), and every ground node of the
-  output is finite and within [vmin, vmax] (Review Focus 3).
+  output is finite and within [vmin, vmax] (Review Focus 3). The
+  start lies within vmax= (788.9 to 909.7 m/s) and the first update
+  alone clips (8 values; unclipped, its fastest node is 992.4 m/s),
+  so the count does not depend on where the noisy run stops on a
+  rise, which the compiler's arithmetic moves: with vmax=1500, under
+  gcc 16 on macOS no value reached the bound over the first five
+  updates and the sixth stopped the run, so none were clipped.
   The noise explains the two lines' better fit, so the picks show no
   distinct top layer and the start is the joint fit, which the test
   holds. Measured: the statistic 5.267 against 2 ln n = 14.85 (sect.
-  5, "Why, measured"); 12 values clipped and 12 steps halved over 8
-  updates; chi2 1506 at the start, 1443 at the end; Vp 497.0 to
-  1404.2 m/s.
+  5, "Why, measured"); with Apple clang 101 values clipped and 9
+  steps halved over 4 updates, the fifth stopping the run on a rise
+  (1444 to 1445), chi2 1506 at the start, Vp 588.6 to 950 m/s; with
+  gcc 16, 95 clipped and 8 halved, the fifth update stopping the run
+  too (1443 to 1444).
 - T6, zero offset and reciprocity: 1000 m/s under a flat surface, a
   pick with xs == xr left out and counted, its residual NaN, and five
   reciprocal pairs with one off by 10 ms on the line "5 reciprocal
