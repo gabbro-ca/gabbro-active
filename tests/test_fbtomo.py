@@ -3,6 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, December 2026.
+# Updated January 2027.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -136,11 +137,14 @@ never rises, stderr counts the steps halved, the run stops on a rise
 after six halvings and says so, and resout= is the kept model's: its
 chi2 is misout='s last. The noisy gradient shows no distinct top
 layer.
-T9, the six halvings: T8's picks and options at niter=8 and niter=9.
-At niter=9 the ninth update is accepted, with no stop on a rise, and
-the steps halved there less those at niter=8 are 4 to 6: the update
-is accepted after more than three halvings, where a limit of three
-stopped the run.
+T9, the six halvings: T2's truth as start=, the picks the start's own
+times with 0.2 ms of seeded noise, sigma=0.0001 and
+lam0=lammin=10000, so the update is the smoothing of the gradient and
+every share of it raises chi2. Six steps are halved, the sixth still
+raises chi2 by more than 1 percent, and the run stops at the start:
+misout= the start's alone, the model and resout= those of niter=0.
+The count is the limit's; where an accepted update's halvings fall
+depends on the compiler's arithmetic, so T9 does not count those.
 
 The Fresnel volumes, docs/specs/first-arrival-tomography-v1.md sect. 6:
 W2, T3's block with fresnel=60 and direct=n (its subject is the
@@ -1525,30 +1529,51 @@ def t8_step_control(h, c):
           f'thread: {v1 is not None and vp.tobytes() == v1.tobytes()}; {sec:.2f} s')
 
 
+T9_ARGS = ['dx=2.5', 'zmax=40', 'sigma=0.0001', 'lam0=10000', 'lammin=10000']
+RISE6   = re.compile(r'fbtomo: update (\d+) raised chi2 from (\S+) to (\S+) still after 6 halvings, '
+                     r'so the model of update (\d+) is kept and the run stops ' + re.escape(SPEC))
+
+
 def t9_six_halvings(h, c):
-    '''T9: the ninth update of T8's run is accepted after more than
-    three halvings, which a limit of three refused.'''
-    rows = t8_rows(c)
-    got  = {}
-    for n in (8, 9):
-        vp, side, p, sec = run(h, rows, [f'surface={c["surface"]}'] + T8_ARGS + [f'niter={n}'],
-                               env={'OMP_NUM_THREADS': '4'}, outs=('misout',))
-        err = p.stderr.decode()
-        h.check(f'T9 runs at niter={n}', vp is not None, err)
-        if vp is None:
-            return
-        m      = HALVED.search(err)
-        got[n] = (side['misout'], int(m.group(1)) if m else 0, re.search(r'still after \d+ '
-                  r'halvings, so the model of update \d+ is kept and the run stops', err), sec)
-    (c8, h8, s8, _), (c9, h9, s9, sec) = got[8], got[9]
-    h.check('T9 the ninth update is accepted: no stop on a rise, misout= of the start and 9 updates',
-            s9 is None and c9.size == 10, f'{c9}; {s9.group(0) if s9 else "no stop"}')
-    h.check('T9 the ninth update took 4 to 6 halvings (the steps halved at niter=9 less those at 8)',
-            4 <= h9 - h8 <= 6, f'{h9} - {h8}')
-    h.check('T9 the first 8 updates are those of niter=8', c9.size >= 9 and
-            np.array_equal(c9[:9], c8), f'{c9} {c8}')
-    print(f'  T9 chi2 {np.array2string(c9, precision=4)}; the ninth update accepted after '
-          f'{h9 - h8} halvings (4 to 6; {h8} steps halved over the first 8, {h9} over 9); '
+    '''T9: from T2's truth, the picks the start's own times with 0.2 ms
+    of seeded noise, and a weight on roughness that makes the update the
+    smoothing of the gradient: every share of it raises chi2, so it is
+    halved six times, still raises chi2, and the run stops at the start.'''
+    ok   = ~c['left']
+    st   = h.write('T9st.rsf', c['vel'], axes=[(c['nz'], DX, c['oz']), (c['nx'], DX, c['ox'])])
+    base = [f'surface={c["surface"]}', f'start={st}'] + T9_ARGS
+    v, s, p, _ = run(h, c['rows'], base + ['niter=0'], outs=('resout',))
+    h.check('T9 runs at niter=0 on T2\'s picks', v is not None, p.stderr.decode())
+    if v is None:
+        return
+    ## the start's own times, with 0.2 ms of seeded noise
+    rows = c['rows'].copy()
+    rows[ok, 5] += s['resout'][ok] + np.random.default_rng(9).normal(0.0, 0.0002, ok.sum())
+    v0, s0, p0, _ = run(h, rows, base + ['niter=0'], outs=('misout', 'resout'))
+    vp, s3, p3, sec = run(h, rows, base + ['niter=3'], env={'OMP_NUM_THREADS': '4'},
+                          outs=('misout', 'resout'))
+    err = p3.stderr.decode()
+    h.check('T9 runs at niter=0 and niter=3 on its picks', v0 is not None and vp is not None,
+            p0.stderr.decode() + err)
+    if v0 is None or vp is None:
+        return
+    chi0 = s0['misout'][0]
+    m    = HALVED.search(err)
+    nh   = int(m.group(1)) if m else 0
+    rise = RISE6.search(err)
+    x, y = (float(rise.group(2)), float(rise.group(3))) if rise else (np.nan, np.nan)
+    h.check('T9 the start fits its picks to their noise, chi2 3 to 5, so the run makes an update',
+            3.0 < chi0 < 5.0, f'{chi0}')
+    h.check('T9 six steps halved, then the stop on a rise at update 1, the start kept, and '
+            'stderr says so', nh == 6 and rise is not None and int(rise.group(1)) == 1
+            and int(rise.group(4)) == 0, err)
+    h.check('T9 the sixth halving still raises chi2 by more than 1 percent, far from rounding',
+            y > 1.01 * x, f'{x} to {y}')
+    h.check('T9 misout= is the start\'s alone, and the model and resout= are those of niter=0',
+            s3['misout'].size == 1 and s3['misout'].tobytes() == s0['misout'].tobytes()
+            and vp.tobytes() == v0.tobytes() and s3['resout'].tobytes() == s0['resout'].tobytes())
+    print(f'  T9 chi2 {chi0:.4f} at the start; {nh} steps halved; update 1 still raised it to {y} '
+          f'at 1/64 of its step ({100 * (y / x - 1):.1f} percent), so the start was kept; '
           f'{sec:.2f} s')
 
 

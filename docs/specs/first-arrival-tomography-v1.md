@@ -979,7 +979,8 @@ lam0=100, lamfac=2, lammin=3, hv=0.5 and eps=0.
   move far from their rows' prediction, and a share of 1/8 can still
   raise chi2. With six, on the same mean, none of the three stopped in
   its 25 updates, and the recoveries were 0.621, 0.629 and 0.617. T9
-  holds an update accepted after five halvings.
+  holds the limit of six on an update that every share of raises
+  chi2.
 - Until the run stops, s is solved from the linearized objective,
   $t(s) \approx t(s_n) + G_c (s - s_n)$, for s itself: the model is
   regularized, not the step. CGLS, after the core's `raytomo` (Paige
@@ -1266,14 +1267,22 @@ start=; a run above mem=.
   after six halvings); the start is the joint fit, the picks showing
   no distinct top layer (the statistic -25.49 against 14.85), which
   the test holds.
-- T9, the six halvings: T8's picks and options at niter=8 and
-  niter=9. At niter=9 the ninth update is accepted, no stop on a rise,
-  misout= the start and 9 updates, its first 8 those of niter=8, and
-  the steps halved at niter=9 less those at niter=8 are 4 to 6, so the
-  update is accepted after more than three halvings. Measured: 5
-  halvings (2 over the first 8 updates, 7 over 9), chi2 1.0382 to
-  1.0375. With three halvings the ninth update stopped the run (1.038
-  to 1.046), which fails T9.
+- T9, the six halvings: T2's truth as start=, the picks the start's
+  own times (resout= at niter=0 added to T2's) with 0.2 ms of seeded
+  noise, sigma=0.0001 and lam0=lammin=10000, niter=3. The start fits
+  the picks to their noise (chi2 3 to 5), and at that weight the
+  update is the smoothing of the gradient, so every share of it raises
+  chi2: six steps are halved, the sixth still raises chi2 by more than
+  1 percent, stderr says so, and the run stops at the start, misout=
+  the start's alone and the model and resout= the bytes of niter=0.
+  Measured: chi2 3.965 at the start and 4.11 at 1/64 of the step
+  (3.7 percent), the same with Apple clang and gcc 16. The count is
+  the limit's: built with a limit of three the run stops after 3
+  halvings (10.83 at 1/8), and with seven after 7 (4.01 at 1/128),
+  each failing T9. Where an accepted update's halvings fall depends on
+  the compiler's arithmetic: T8's ninth update took 5 with Apple clang
+  and 3 with cc on Ubuntu 26.04, and under gcc 16 on macOS it stopped
+  the run after 6, so T9 does not count them.
 - **Cost, measured.** The test file, every section's cases, runs in
   44.2 s on 4 threads (one run, 2026-12-30). At the design's
   guide size, a line of 2 km by 300 m at 2.5 m (805 by 137 nodes) with
