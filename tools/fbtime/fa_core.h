@@ -1,4 +1,4 @@
-/* the first-arrival solver the tomography tools share: the grid, its ground and surface, 2-D fast marching and its adjoint, and rays with their Frechet rows.
+/* the first-arrival solver the tomography tools share: the grid, its ground and surface, 2-D fast marching and its adjoint, and rays with their Frechet rows, thin or widened to their Fresnel volumes.
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, December 2026.
@@ -15,9 +15,13 @@
  *     Fast Marching Methods, Cambridge University Press; the discrete
  *     adjoint of the march after the adjoint-state method of Leung and
  *     Qian (2006), Communications in Mathematical Sciences 4(1):249-266,
- *     doi:10.4310/CMS.2006.v4.n1.a10.
+ *     doi:10.4310/CMS.2006.v4.n1.a10; rays widened to their Fresnel
+ *     volumes after Schuster and Quintus-Bosz (1993), Geophysics
+ *     58(9):1314-1323, doi:10.1190/1.1443514, and Watanabe, Matsuoka and
+ *     Ashida (1999), SEG Technical Program Expanded Abstracts 1999,
+ *     1402-1405, doi:10.1190/1.1820777.
  */
-/* docs/specs/first-arrival-tomography-v1.md sect. 1 to 4. plain C99
+/* docs/specs/first-arrival-tomography-v1.md sect. 1 to 4 and 6. plain C99
  * and libm, no file calls and no tool's state: gbfbtime and gbfbtomo
  * include it as "../fbtime/fa_core.h".
  *
@@ -283,5 +287,36 @@ int  fa_shares_row(fa_row *r, fa_shares *b);
  * failed ray is not an error. */
 int  fa_ray(const fa_grid *g, const double *t, const unsigned char *gnd, const fa_surf *sf,
             double rx, double rz, double sx, double sz, double r0, fa_row *row, gb_error *e);
+
+/* the gradient of t at (x, z) that fa_ray steps down: the bilinear
+ * mean of the node gradients about the point, each the march's own
+ * upwind difference along each axis, an air corner read as the first
+ * ground node below it; 0 where no corner has ground. sect. 8's
+ * direction sectors read it at the nodes of a ray's row. */
+void fa_grad(const fa_grid *g, const double *t, const unsigned char *gnd, double x, double z,
+             double *gx, double *gz);
+
+/* ---- rows widened to Fresnel volumes (first-arrival-tomography-v1.md sect. 6) */
+
+/* a pick's row widened from its ray to its Fresnel volume at f Hz, in
+ * place of row: ts is the source's field and tr the receiver's (each
+ * fa_march's), tsr the pick's time, len its ray's length (fa_ray's
+ * row->len). with delta = ts + tr - tsr at a node, how much later the
+ * path through it arrives:
+ *   - each ground node with delta <= 1 / (2 f) takes the weight
+ *     1 - 2 f max(delta, 0), and the weights are scaled to sum to len
+ *   - the nodes visited are the box about the ellipse with foci at the
+ *     source and the receiver and axis len (1 + 1 / (2 f tsr)), the
+ *     volume at the ray's mean velocity, a node wider each way, grown
+ *     a column or row at a time while its edge holds a node of the
+ *     volume, so every part of the volume that reaches the box is in it
+ * nodes ascending and each once, as fa_ray's; len and failed are kept.
+ * a row of len 0 or tsr 0, and a volume that holds no node, are left as
+ * they are. no state but row. -1 for a grid that is not one, an f not
+ * above zero or not finite, a point, tsr or len not finite, and no
+ * memory. */
+int fa_fresnel_row(const fa_grid *g, const double *ts, const double *tr, const unsigned char *gnd,
+                   double sx, double sz, double rx, double rz, double tsr, double f, double len,
+                   fa_row *row, gb_error *e);   /* replaces row with the widened one, weights summing to len */
 
 #endif /* ACT_FA_CORE_H */

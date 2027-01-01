@@ -13,9 +13,10 @@ name    = "fbtime"
 summary = "First-arrival times through a 2-D Vp grid with topography, by fast marching or shortest paths, at the picks of a pick table."
 
 usage = [
-    "{gb}fbtime picks=p.rsf [surface=s.rsf] [solver=march] [star=5] [order=2] [r0=6] [air=0] [mem=2000] [fieldout=f.rsf] [covout=c.rsf] [frechetout=k.rsf] [gradout=g.rsf] [wts=w.rsf] vel.rsf times.rsf",
+    "{gb}fbtime picks=p.rsf [surface=s.rsf] [solver=march] [star=5] [order=2] [r0=6] [air=0] [mem=2000] [fieldout=f.rsf] [covout=c.rsf] [frechetout=k.rsf] [fresnel=0] [gradout=g.rsf] [wts=w.rsf] vel.rsf times.rsf",
     "{gb}fbtime picks=picks.rsf fieldout=fields.rsf vp.rsf times.rsf",
     "{gb}fbtime picks=picks.rsf solver=paths covout=coverage.rsf vp.rsf times.rsf",
+    "{gb}fbtime picks=picks.rsf fresnel=30 covout=coverage.rsf vp.rsf times.rsf",
 ]
 
 description = """
@@ -26,30 +27,28 @@ fast marching (solver=march, the default) or by shortest paths
 (solver=paths, sect. 10).
 
 The grid is Vp in m/s, depth below top_elevation on axis 1 and
-distance on axis 2 (vel.rsf's doc), any element type read as double.
-A node is air when its velocity is not finite or at most air=, and the
-rest is ground; the surface is each column's first ground node, linear
-between columns, or surface='s profile (sect. 9). picks= is the pick
-table, n1 = 4 (as picktable writes it), 6 or 7 (picks='s doc). A
-station of the n1 = 4 form, or one whose elevation is NaN, is on the
-surface at its x. The sources are the distinct placed (xs, depth) of
-the rows, in the order they first appear.
+distance on axis 2 (vel.rsf's doc). A node is air when its velocity is
+not finite or at most air=, and the rest is ground; the surface is
+each column's first ground node, linear between columns, or
+surface='s profile (sect. 9). picks= is the pick table, n1 = 3, 4 (as
+picktable writes it), 6 or 7 (picks='s doc). A station of the n1 = 3
+and 4 forms, or one whose elevation is NaN, is on the surface at its
+x. The sources are the distinct placed (xs, depth) of the rows, in
+the order they first appear.
 
 With the march the times are solved by fast marching (Sethian, 1996)
-through the ground alone, the air masked: order=2 takes the
-second-order upwind stencil (Sethian, 1999) where the nodes allow it,
-order=1 the first. The march starts from straight rays: each ground
-node within r0= node spacings of the source (the larger of d1 and d2)
-whose segment to the source stays in the ground takes the segment's
-length times the mean slowness of 24 midpoints on it, read
-bilinearly, an air node read as the first ground node below it; a
-node whose segment crosses the air is left to the march, so no start
-time crosses the air. The start is the march's limit near a source:
-within r0 a time is the straight ray's, whatever lies between (r0='s
-doc). The default r0=6 holds the times within 0.4 percent on flat
-ground; on slopes of 30 degrees and more they are late by up to 2.5
-percent on a flank and 12 percent up the flank from a source at its
-foot. A station's time is read bilinearly from its source's field.
+through the ground alone: order=2 takes the second-order upwind
+stencil (Sethian, 1999) where the nodes allow it, order=1 the first.
+The march starts from straight rays to the ground nodes within r0=
+node spacings of the source (the larger of d1 and d2) whose segment
+stays in the ground, so no start time crosses the air. Within r0 a
+time is the straight ray's; the default 6 holds the times near a
+source within 0.4 percent on flat ground, while on slopes of 30
+degrees and more they are late by up to 2.5 percent on a flank and 12
+percent at stations 7 to 14 m up the flank from a source at its foot,
+behind the air (2.7 and 14 with the hill's profile as surface=), and
+up to 4.5 percent on a plane of 45 degrees (sect. 2). A station's time
+is read bilinearly from its source's field.
 
 With the paths they are the shortest paths (Moser, 1991) of a graph
 on the ground nodes, each joined to the nodes at every primitive
@@ -60,42 +59,47 @@ joined to the ground nodes within star= of it the same way, and its
 time is its best join. On square nodes in a constant medium a path is
 never early and at most 0.49 percent late at star=5 (star='s doc).
 
-Then each air node takes the time of the first ground node below it,
-risen at its column's gradient (sect. 9); a node with no time
-otherwise (no ground below it, ground no path reaches) takes the
-field's largest time.
+Each air node then takes the time of the first ground node below it
+risen at the column's own gradient (sect. 9), and ground neither
+solver reaches the field's largest time.
 
-The output is the table as it came, the time column replaced by the
-computed time: the same n1, the same type, the rows in order.
-fieldout= writes the fields. The sources run in parallel, the same
-bytes at any thread count. Refused before anything is written: a
-station outside the grid's x range, over a column with no ground, in
-the air, or above or below the grid; a table of n1 other than 4, 6 or
-7; a grid with no ground; a parameter outside its range (its doc);
-with the paths, order=, r0=, gradout= and wts=, and paths estimated
-above mem=.
-One line on stderr gives the picks, the sources and the grid.
+The output is the table as it came, its time column computed: the
+same n1, type and row order. fieldout= writes the fields. The sources
+run in parallel, the same bytes at any thread count. Refused before
+anything is written: a station off the grid's x range, over a column
+with no ground, in the air, or above or below the grid; a table of n1
+other than 3, 4, 6 or 7; a grid with no ground; a parameter out of
+range (its doc); with the paths, order=, r0=, fresnel=, gradout= and
+wts=, and paths estimated above mem=. One line on stderr gives the
+picks, the sources and the grid.
 
 With covout= or frechetout= each pick's ray is traced too (sect. 3).
-With the march it steps from the receiver down the time gradient,
+With the march it goes from the receiver down the time gradient,
 straight to the source within r0= node spacings of it, its length
-spread over the four nodes about each step's midpoint; a ray that
-passes 20 extents of the grid, stalls or steps into the air is
-replaced by the straight segment, and one line on stderr counts
-those. With the paths a ray is its path, its row the exact derivative
-of its time. covout= writes each node's sum of the rows' weights,
-metres of ray; frechetout= the rows, for tests.
+spread over the nodes about it; a ray that stalls, steps into the air
+or runs past 20 extents of the grid is replaced by the straight
+segment, and one line on stderr counts those. With the paths a ray is
+its path, its row the exact derivative of its time. covout= and
+frechetout= write the coverage and the rows (their docs).
+
+fresnel= widens each row to its ray's Fresnel volume at that
+frequency in Hz (sect. 6; Schuster and Quintus-Bosz, 1993; Watanabe and
+others, 1999): the ground nodes whose path arrives at most half a
+period after the pick, each weighted 1 - 2 f times that delay and
+scaled to the ray's length, from every receiver's field too (fresnel='s
+doc). 0 keeps the thin rays.
 
 gradout= writes, for tests, the gradient of the times weighted by
 wts= by each node's slowness, in metres: the march's own updates
-differentiated and walked back (sect. 4; the adjoint state of Leung
-and Qian, 2006).
+differentiated and walked back (sect. 4; Leung and Qian, 2006).
 """
 
 references = [
     "Sethian, J. A., 1996, A fast marching level set method for monotonically advancing fronts: Proceedings of the National Academy of Sciences, 93, no. 4, 1591-1595, doi:10.1073/pnas.93.4.1591.",
     "Sethian, J. A., 1999, Level Set Methods and Fast Marching Methods, second edition: Cambridge University Press (the second-order upwind stencil).",
     "Leung, S., and Qian, J., 2006, An adjoint state method for three-dimensional transmission traveltime tomography using first-arrivals: Communications in Mathematical Sciences, 4, no. 1, 249-266, doi:10.4310/CMS.2006.v4.n1.a10.",
+    "Schuster, G. T., and Quintus-Bosz, A., 1993, Wavepath eikonal traveltime inversion: Theory: Geophysics, 58, no. 9, 1314-1323, doi:10.1190/1.1443514.",
+    "Watanabe, T., Matsuoka, T., and Ashida, Y., 1999, Seismic traveltime tomography using Fresnel volume approach: SEG Technical Program Expanded Abstracts 1999, 1402-1405, doi:10.1190/1.1820777.",
     "Moser, T. J., 1991, Shortest path calculation of seismic rays: Geophysics, 56, no. 1, 59-67, doi:10.1190/1.1442958.",
 ]
 
@@ -108,8 +112,8 @@ doc    = "the Vp grid in m/s, depth below top_elevation (0 when the key is missi
 [[input]]
 name   = "picks=p.rsf"
 count  = "one"
-format = "float or double, n1 = 4, 6 or 7"
-doc    = "the pick table: xs, xr, the distance and the time; or xs, es, xr, er, the distance and the time, elevations in metres; or the same and the time's uncertainty"
+format = "float or double, n1 = 3, 4, 6 or 7"
+doc    = "the pick table: xs, xr and the time, delaytime's form, the distance |xr - xs| (sect. 11); xs, xr, the distance and the time; or xs, es, xr, er, the distance and the time, elevations in metres; or the same and the time's uncertainty"
 
 [[input]]
 name   = "surface=s.rsf"
@@ -163,7 +167,7 @@ refuses = true
 name = "picks"
 type = "string"
 file = "in"
-doc  = "the pick table; must be given: n1 = 4 (xs, xr, the distance, the time), as picktable writes it; n1 = 6 (xs, es, xr, er, the distance, the time), e an elevation in metres, up; or n1 = 7, the same and the time's uncertainty in seconds, which is carried through"
+doc  = "the pick table; must be given: n1 = 3 (xs, xr, the time), delaytime's form, the distance |xr - xs| (sect. 11); n1 = 4 (xs, xr, the distance, the time), as picktable writes it; n1 = 6 (xs, es, xr, er, the distance, the time), e an elevation in metres, up; or n1 = 7, the same and the time's uncertainty in seconds, which is carried through"
 
 [[param]]
 name = "surface"
@@ -225,6 +229,12 @@ name = "frechetout"
 type = "string"
 file = "out"
 doc  = "where to write each pick's Frechet row, for tests: triplets (the pick's row from 0, the node ix n1 + iz, the weight in metres), n1 = 3, double; fbtime_failed names the rows whose ray failed (sect. 3)"
+
+[[param]]
+name    = "fresnel"
+type    = "float"
+default = "0"
+doc     = "a frequency in Hz to widen each row of covout= and frechetout= from its ray to its Fresnel volume, the nodes whose path through them is late by at most half a period, weighted to the ray's length; every receiver's field is marched too and held at once, 8 n1 n2 bytes each, with no budget; 0, the thin rays (sect. 6); refused with solver=paths, whose rows are their paths' (sect. 10)"
 
 [[param]]
 name = "gradout"

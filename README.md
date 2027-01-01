@@ -1,6 +1,6 @@
 # gabbro-active
 
-Updated 2026-12-27 22:03 MST
+Updated 2026-12-30 15:41 MST
 
 Active-source processing for gabbro, as a 1.x sibling of the core,
 [gabbro](https://github.com/gabbro-ca/gabbro): the steps of a 2-D land
@@ -34,6 +34,13 @@ From the core's ADR 0080 and ADR 0082:
   of a refractor (`delaytime`, moved from the core) and the
   plus-minus check (`plusminus`), to source and receiver statics to a
   datum (`statics`);
+- here, built: first-arrival tomography of the near surface, the
+  times through a 2-D Vp grid with topography by fast marching or
+  shortest paths (`fbtime`, solver=) and the grid from a pick table by
+  rays or by the adjoint state (`fbtomo`), with how far it can be
+  trusted: an ensemble's spread, a checkerboard's recovery, the
+  coverage, agreement with a run from another start (agree=), and a
+  mask of the nodes the picks do not constrain;
 - here, as a line needs them: surface-consistent residual statics
   (issue #7), ground-roll attenuation, surface-consistent
   deconvolution and amplitude correction, CMP binning of a crooked

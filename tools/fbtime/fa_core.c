@@ -1,4 +1,4 @@
-/* the first-arrival solver the tomography tools share: the grid, its ground and surface, 2-D fast marching and its adjoint, and rays with their Frechet rows.
+/* the first-arrival solver the tomography tools share: the grid, its ground and surface, 2-D fast marching and its adjoint, and rays with their Frechet rows, thin or widened to their Fresnel volumes.
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, December 2026.
@@ -15,9 +15,13 @@
  *     Fast Marching Methods, Cambridge University Press; the discrete
  *     adjoint of the march after the adjoint-state method of Leung and
  *     Qian (2006), Communications in Mathematical Sciences 4(1):249-266,
- *     doi:10.4310/CMS.2006.v4.n1.a10.
+ *     doi:10.4310/CMS.2006.v4.n1.a10; rays widened to their Fresnel
+ *     volumes after Schuster and Quintus-Bosz (1993), Geophysics
+ *     58(9):1314-1323, doi:10.1190/1.1443514, and Watanabe, Matsuoka and
+ *     Ashida (1999), SEG Technical Program Expanded Abstracts 1999,
+ *     1402-1405, doi:10.1190/1.1820777.
  */
-/* docs/specs/first-arrival-tomography-v1.md sect. 1 to 4 and 9. the
+/* docs/specs/first-arrival-tomography-v1.md sect. 1 to 4, 6 and 9. the
  * march is the core's ttfield's (its heap, its flags, the narrow band
  * updated from each accepted node and from the node two steps on, a
  * straight-ray start, the air filled from the ground below) on two axes,
@@ -1081,6 +1085,12 @@ static void grad_at(const fa_grid *g, const double *t, const unsigned char *gnd,
     }
 }
 
+void fa_grad(const fa_grid *g, const double *t, const unsigned char *gnd, double x, double z,
+             double *gx, double *gz)
+{
+    grad_at(g, t, gnd, x, z, gx, gz);
+}
+
 /* 1 when (x, z) is finite and on the grid, its edges held loosely */
 static int on_grid(const fa_grid *g, double x, double z)
 {
@@ -1187,4 +1197,126 @@ nomem:
     fa_shares_free(&b.sh);
     free(b.top);
     return gb_error_set(e, GB_E_NOMEM, "out of memory tracing a ray");
+}
+
+/* ---- rows widened to Fresnel volumes ---------------------------------- */
+
+/* the weight of node i in the volume, 1 - 2 f max(delta, 0), or 0 for
+ * a node outside it or in the air */
+static double fresnel_w(const double *ts, const double *tr, const unsigned char *gnd, int64_t i,
+                        double tsr, double f)
+{
+    double d, w;
+
+    if (!gnd[i]) return 0.0;
+    d = ts[i] + tr[i] - tsr;
+    if (!(d <= 0.5 / f)) return 0.0;
+    w = 1.0 - 2.0 * f * (d > 0.0 ? d : 0.0);
+    return w > 0.0 ? w : 0.0;
+}
+
+/* 1 when the nodes from i0 to i1, st apart, hold a node of the volume */
+static int fresnel_any(const double *ts, const double *tr, const unsigned char *gnd, int64_t i0,
+                       int64_t i1, int64_t st, double tsr, double f)
+{
+    int64_t i;
+
+    for (i = i0; i <= i1; i += st)
+        if (fresnel_w(ts, tr, gnd, i, tsr, f) > 0.0) return 1;
+    return 0;
+}
+
+int fa_fresnel_row(const fa_grid *g, const double *ts, const double *tr, const unsigned char *gnd,
+                   double sx, double sz, double rx, double rz, double tsr, double f, double len,
+                   fa_row *row, gb_error *e)
+{
+    double  dd, a, b, ux, uz, hx, hz, sum = 0.0, sc;
+    int64_t nz, ix0, ix1, iz0, iz1, ix, iz, cnt = 0, k = 0;
+    int     grown;
+
+    if (!grid_ok(g))
+        return gb_error_set(e, GB_E_USAGE, "the grid needs two nodes or more on each axis, "
+                            "spacings above zero and finite origins");
+    if (!(f > 0.0) || !isfinite(f))
+        return gb_error_set(e, GB_E_USAGE, "the Fresnel volume's frequency is above zero, not %g",
+                            f);
+    if (!isfinite(sx) || !isfinite(sz) || !isfinite(rx) || !isfinite(rz) || !isfinite(tsr) ||
+        !isfinite(len))
+        return gb_error_set(e, GB_E_RANGE, "a Fresnel volume from x = %g m, depth %g m, to x = "
+                            "%g m, depth %g m, of time %g s and length %g m, is not finite",
+                            sx, sz, rx, rz, tsr, len);
+    if (!(len > 0.0) || !(tsr > 0.0)) return 0;
+    nz = g->nz;
+
+    /* the ellipse at the ray's mean velocity, len / tsr: foci at the two
+     * stations, axis 2a = len (1 + 1 / (2 f tsr)); its box a node wider */
+    dd = hypot(rx - sx, rz - sz);
+    a  = 0.5 * len * (1.0 + 0.5 / (f * tsr));
+    b  = a * a - 0.25 * dd * dd;
+    b  = b > 0.0 ? sqrt(b) : 0.0;
+    ux = dd > 0.0 ? (rx - sx) / dd : 1.0;
+    uz = dd > 0.0 ? (rz - sz) / dd : 0.0;
+    hx = sqrt(a * a * ux * ux + b * b * uz * uz) + g->dx;
+    hz = sqrt(a * a * uz * uz + b * b * ux * ux) + g->dz;
+    span(0.5 * (sx + rx), hx, g->ox, g->dx, g->nx, &ix0, &ix1);
+    span(0.5 * (sz + rz), hz, g->oz, g->dz, nz, &iz0, &iz1);
+
+    /* grown while an edge of the box holds a node of the volume */
+    do {
+        grown = 0;
+        if (ix0 > 0 && fresnel_any(ts, tr, gnd, ix0 * nz + iz0, ix0 * nz + iz1, 1, tsr, f)) {
+            ix0--;
+            grown = 1;
+        }
+        if (ix1 < g->nx - 1 &&
+            fresnel_any(ts, tr, gnd, ix1 * nz + iz0, ix1 * nz + iz1, 1, tsr, f)) {
+            ix1++;
+            grown = 1;
+        }
+        if (iz0 > 0 && fresnel_any(ts, tr, gnd, ix0 * nz + iz0, ix1 * nz + iz0, nz, tsr, f)) {
+            iz0--;
+            grown = 1;
+        }
+        if (iz1 < nz - 1 && fresnel_any(ts, tr, gnd, ix0 * nz + iz1, ix1 * nz + iz1, nz, tsr, f)) {
+            iz1++;
+            grown = 1;
+        }
+    } while (grown);
+
+    /* the volume's nodes and their sum, then the row, in index order */
+    for (ix = ix0; ix <= ix1; ix++)
+        for (iz = iz0; iz <= iz1; iz++) {
+            double w = fresnel_w(ts, tr, gnd, ix * nz + iz, tsr, f);
+
+            if (w > 0.0) {
+                cnt++;
+                sum += w;
+            }
+        }
+    if (cnt == 0 || !(sum > 0.0)) return 0;
+    if (cnt > row->cap) {
+        int64_t *pn = realloc(row->node, (size_t)cnt * sizeof *pn);
+        double  *pw;
+
+        if (pn == NULL) return gb_error_set(e, GB_E_NOMEM, "out of memory widening a ray");
+        row->node = pn;
+        pw        = realloc(row->w, (size_t)cnt * sizeof *pw);
+        if (pw == NULL) return gb_error_set(e, GB_E_NOMEM, "out of memory widening a ray");
+        row->w   = pw;
+        row->cap = cnt;
+    }
+    sc = len / sum;
+    for (ix = ix0; ix <= ix1; ix++)
+        for (iz = iz0; iz <= iz1; iz++) {
+            double w = fresnel_w(ts, tr, gnd, ix * nz + iz, tsr, f);
+
+            if (w > 0.0) {
+                row->node[k] = ix * nz + iz;
+                row->w[k]    = w * sc;
+                k++;
+            }
+        }
+    row->n   = k;
+    row->len = len;
+    return 0;
 }

@@ -112,6 +112,18 @@ node takes a gradient; gradout= on the grid's axes; wts= of another
 length than the picks, a weight not finite and wts= without gradout=,
 refused by their lines before the output exists.
 
+The Fresnel volumes (sect. 6), through fresnel= and frechetout=:
+W1, constant 1000 m/s on a 1 m grid, f = 50 Hz, a source and a
+receiver 200 m apart on a flat surface. The row is non-zero only
+inside the ellipse of semi-axes a = 105 m and b = sqrt(105^2 - 100^2)
+= 32.0 m about them, or within one fine cell of it; its half-width at
+the midpoint (its deepest node there) is at least 90 percent of b; its
+weights sum to 200 m within 1 percent. Then the contract: four
+sources and eleven receivers give the same bytes at 1 and 4 threads,
+fresnel=0 the bytes of no fresnel=, and fresnel= below zero or
+without covout= and frechetout= is refused by its line before the
+output exists.
+
 The model's depth (sect. 1), through top_elevation:
 Z3, a model of o1 = 0 and top_elevation 100 gives the same time bytes
 as the same values on o1 = -100 without the key (today's convention),
@@ -192,6 +204,8 @@ slowness raised by 1e-6 of itself: |dt - row . ds| <= 1e-6 |dt|.
 S7, refused by their lines, one line each, before the output exists:
 star= 0 and 11, solver= of another name, and order=, r0=, gradout=
 and wts= with solver=paths.
+S7b, fresnel= with solver=paths, which widens the march's rays,
+refused by its line, one line, before the output and covout= exist.
 S8, mem=: a grid whose paths need more than mem= is refused before
 the edge table is made, the estimate and the budget named, the
 process staying far below the estimate; and so run under a budget
@@ -209,6 +223,11 @@ S10, the fill of the air: on a stepped surface over a gradient, with
 two sources, every air node of each solver's fieldout= is t_b + k (t_b
 - t_{b+1}) of its column's own ground times where t_{b+1} < t_b, and
 t_b otherwise, within 1e-12 relative, both branches met.
+N1, the pick table of three columns (sect. 11): on S10's stepped
+surface, rows of (xs, xr, time) give the bytes of their n1 = 4 form,
+the distance |xr - xs|, by either solver: the times, fieldout=,
+covout= and frechetout=; the table comes back with n1 = 3, its xs and
+xr as they came.
 
     tests/test_fbtime.py --build build --core <core checkout>
 '''
@@ -511,8 +530,9 @@ def f7_refusals(h):
             np.array([[0.0, 27.5, 27.5, 0.0]]),
             f'fbtime: the receiver of row 1, at x = 27.5 m, has no ground in its column {SPEC}')
     refused('n1 = 5', vel, np.zeros((2, 5)),
-            f'fbtime: the picks are n1 = 4 (xs, xr, distance, time), 6 (xs, es, xr, er, '
-            f'distance, time) or 7 (the same and the time\'s uncertainty), not n1 = 5 {SPEC}')
+            f'fbtime: the picks are n1 = 3 (xs, xr, time), 4 (xs, xr, distance, time), 6 (xs, '
+            f'es, xr, er, distance, time) or 7 (the same and the time\'s uncertainty), not n1 = '
+            f'5 {SPEC}')
     refused('a grid with no ground', grid(h, 'f7a.rsf', np.zeros((41, 11)), 1.0, 1.0), ok,
             f'fbtime: the velocity grid has no ground: no node is finite and above air=0 {SPEC}')
     for args in (['order=3'], ['r0=0.5']):
@@ -909,6 +929,79 @@ def a1_a3_adjoint(h):
         err = res.stderr.decode()
         h.check(f'A3 {name}: refused by its line', res.returncode == 1 and line in err, err)
         h.check(f'A3 {name}: before the output exists', not h.exists(o))
+
+
+def w1_fresnel(h):
+    d, v, f = 1.0, 1000.0, 50.0
+    nx, nz  = 401, 61
+    vel  = grid(h, 'w1.rsf', np.full((nx, nz), v), d, d)
+    xs, xr = 100.0, 300.0
+    rows = np.array([[xs, xr, xr - xs, 0.0]])
+    r    = rays(h, vel, rows, [f'fresnel={f:g}'])
+    h.check('W1 runs', r.ok, r.err)
+    if not r.ok:
+        return
+    a  = 0.5 * (xr - xs + v / (2 * f))
+    b  = np.sqrt(a * a - (0.5 * (xr - xs)) ** 2)
+    nd = r.tri[:, 1].astype(int)
+    px = (nd // nz) * d
+    pz = (nd % nz) * d
+    wt = r.tri[:, 2]
+    ## each node with weight against the ellipse: its distance outside it
+    ell = ((px - 0.5 * (xs + xr)) / a) ** 2 + (pz / b) ** 2
+    out = ell > 1.0
+    th  = np.linspace(0.0, 2 * np.pi, 200001)
+    ex  = 0.5 * (xs + xr) + a * np.cos(th)
+    ez  = b * np.sin(th)
+    far = np.array([np.hypot(ex - x, ez - z).min() for x, z in zip(px[out], pz[out])])
+    worst = far.max() if far.size else 0.0
+    h.check('W1 the semi-axes are 105 m and 32.0 m', abs(a - 105.0) < 1e-12
+            and abs(b - 32.0156) < 1e-4, f'{a} {b}')
+    h.check('W1 the row is non-zero only inside the ellipse or within one fine cell of it',
+            np.all(wt > 0.0) and worst <= d, f'{out.sum()} nodes outside, the furthest {worst:.3f} m')
+    mid  = pz[(px == 0.5 * (xs + xr)) & (wt > 0.0)]
+    half = mid.max() if mid.size else 0.0
+    h.check('W1 its half-width at the midpoint at least 90 percent of b', half >= 0.9 * b,
+            f'{half} m against b = {b:.3f} m')
+    h.check('W1 its weights sum to 200 m within 1 percent', abs(r.tot[0] / 200.0 - 1) < 0.01,
+            f'{r.tot[0]:.6f} m')
+    h.check('W1 the ray did not fail', r.nf == 0 and r.fail == [], f'{r.nf} {r.fail}')
+    print(f'  W1 {nd.size} nodes, {out.sum()} of them outside the ellipse, the furthest '
+          f'{worst:.3f} m out (one cell, {d:g} m); half-width at the midpoint {half:g} m, '
+          f'{100 * half / b:.1f} percent of b = {b:.3f} m (90); weights sum {r.tot[0]:.4f} m '
+          f'(200 within 1 percent)')
+
+    ## the contract: threads, fresnel=0, the refusals
+    src  = [(x, 0.0) for x in (50.0, 150.0, 250.0, 350.0)]
+    rec  = [(x, 0.0) for x in np.arange(10.5, 400.0, 40.0)]
+    many = table6(src, rec)
+    outs = {}
+    for nt in ('1', '4'):
+        outs[nt] = rays(h, vel, many, ['fresnel=50'], env={'OMP_NUM_THREADS': nt})
+        h.check(f'W1 four sources run on {nt} thread', outs[nt].ok, outs[nt].err)
+        if not outs[nt].ok:
+            return
+    p, q = outs['1'], outs['4']
+    h.check('W1 the same bytes at 1 and 4 threads',
+            np.array_equal(p.tab, q.tab) and np.array_equal(p.cov, q.cov)
+            and np.array_equal(p.tri, q.tri))
+    z0, z1 = rays(h, vel, many), rays(h, vel, many, ['fresnel=0'])
+    h.check('W1 fresnel=0 gives the bytes of no fresnel=', z0.ok and z1.ok
+            and np.array_equal(z0.tab, z1.tab) and np.array_equal(z0.cov, z1.cov)
+            and np.array_equal(z0.tri, z1.tri), z1.err)
+    spec6 = '(docs/specs/first-arrival-tomography-v1.md sect. 6)'
+    for name, extra, line in (
+            ('fresnel= below zero', ['fresnel=-1', f'covout=c{h.n}.rsf'],
+             f'fbtime: fresnel= is 0, the thin rays, or a frequency above zero in Hz {spec6}'),
+            ('fresnel= without covout= or frechetout=', ['fresnel=50'],
+             f'fbtime: fresnel= widens the rows of covout= and frechetout=, one of which must be '
+             f'given too {spec6}')):
+        p0  = h.write(f'pk{h.n}.rsf', rows)
+        o   = h.out()
+        res = h.run([f'picks={p0}'] + extra + [vel, o])
+        err = res.stderr.decode()
+        h.check(f'W1 {name}: refused by its line', res.returncode == 1 and line in err, err)
+        h.check(f'W1 {name}: before the output exists', not h.exists(o))
 
 
 def z3_top_elevation(h):
@@ -1472,6 +1565,23 @@ def s7_refused(h):
         h.check(f'S7 {name}: before the output exists', not h.exists(o) and not h.exists('s7g.rsf'))
 
 
+def s7b_fresnel(h):
+    '''S7b: fresnel= with solver=paths, otherwise a run, refused by its
+    line before the output and covout= exist.'''
+    vel  = grid(h, 's7b.rsf', np.full((41, 11), 1000.0), 1.0, 1.0)
+    p0   = h.write('s7bpk.rsf', np.array([[0.0, 20.0, 20.0, 0.0]]))
+    o    = h.out()
+    p    = h.run([f'picks={p0}', 'solver=paths', 'fresnel=30', 'covout=s7bc.rsf', vel, o])
+    err  = p.stderr.decode()
+    line = f'fbtime: fresnel= widens the march\'s rays; give solver=march {SPEC10}'
+    h.check('S7b fresnel= with the paths: refused by its line', p.returncode == 1 and line in err,
+            err)
+    h.check('S7b fresnel= with the paths: one line', err.count('\n') == 1, err)
+    h.check('S7b fresnel= with the paths: before the output exists',
+            not h.exists(o) and not h.exists('s7bc.rsf'))
+    print(f'  S7b {err.strip()}')
+
+
 def s8_memory(h):
     ## 1001 by 1001 nodes: the edge table of star=5 alone is 305 MB
     big   = grid(h, 's8b.rsf', np.full((1001, 1001), 1000.0, dtype='f4'), 1.0, 1.0)
@@ -1618,6 +1728,42 @@ def s10_fill(h):
               f'largest relative departure from the fill {err:.3e} (1e-12)')
 
 
+def n1_three(h):
+    '''N1: the pick table of three columns against its n1 = 4 form, on
+    S10's stepped surface, by either solver.'''
+    d      = 1.0
+    nx, nz = 81, 41
+    xn   = d * np.arange(nx)
+    zn   = -6.0 + d * np.arange(nz)
+    elev = np.select([xn < 20.0, xn < 40.0, xn < 60.0], [0.0, 3.0, 1.0], 6.0)
+    gnd  = -zn[None, :] <= elev[:, None] + 1e-9
+    vp   = grid(h, 'n1.rsf', np.where(gnd, 1000.0 + 20.0 * (zn[None, :] + 6.0), 0.0), d, d, -6.0,
+                0.0)
+    four  = np.array([(s, r, abs(r - s), 0.0) for s in (10.0, 37.5, 70.0)
+                      for r in np.arange(0.0, 80.1, 7.25) if r != s])
+    three = four[:, [0, 1, 3]].copy()
+    for sv in ('paths', 'march'):
+        got = {}
+        for name, rows in (('four', four), ('three', three)):
+            fo = f'n1f{sv}{name}.rsf'
+            r  = rays(h, vp, rows, [f'solver={sv}', f'fieldout={fo}'])
+            h.check(f'N1 {sv} n1 = {3 if name == "three" else 4} runs', r.ok, r.err)
+            if not r.ok:
+                return
+            got[name] = (r, np.asarray(h.read(fo).array, 'f8'), h.header(r.cvpath),
+                         h.read(f'out{h.n}.rsf').axes[0].n)
+        (a, fa, _, na), (b, fb, _, nb) = got['four'], got['three']
+        same = (a.tab[:, 3].tobytes() == b.tab[:, 2].tobytes() and fa.tobytes() == fb.tobytes()
+                and a.cov.tobytes() == b.cov.tobytes() and a.tri.tobytes() == b.tri.tobytes())
+        h.check(f'N1 {sv} the times, fieldout=, covout= and frechetout= the bytes of n1 = 4\'s',
+                same)
+        h.check(f'N1 {sv} the table comes back with n1 = 3, xs and xr as they came',
+                na == 4 and nb == 3 and b.tab[:, :2].tobytes() == three[:, :2].tobytes(),
+                f'{na} {nb}')
+        print(f'  N1 {sv}: {len(three)} picks of n1 = 3, the times, fieldout=, covout= and '
+              f'frechetout= the bytes of n1 = 4\'s: {same}; the table back with n1 = {nb}')
+
+
 def main():
     h = Harness.from_argv('fbtime')
     f1_constant(h)
@@ -1632,6 +1778,7 @@ def main():
     r3_turning(h)
     r4_failures(h)
     a1_a3_adjoint(h)
+    w1_fresnel(h)
     z3_top_elevation(h)
     b1_band(h)
     b2_node_row(h)
@@ -1648,9 +1795,11 @@ def main():
     s5_threads(h)
     s6_derivative(h)
     s7_refused(h)
+    s7b_fresnel(h)
     s8_memory(h)
     s9_pocket(h)
     s10_fill(h)
+    n1_three(h)
     return h.finish()
 
 

@@ -15,7 +15,11 @@
  *     Fast Marching Methods, Cambridge University Press; the discrete
  *     adjoint of the march after the adjoint-state method of Leung and
  *     Qian (2006), Communications in Mathematical Sciences 4(1):249-266,
- *     doi:10.4310/CMS.2006.v4.n1.a10.
+ *     doi:10.4310/CMS.2006.v4.n1.a10; rays widened to their Fresnel
+ *     volumes after Schuster and Quintus-Bosz (1993), Geophysics
+ *     58(9):1314-1323, doi:10.1190/1.1443514, and Watanabe, Matsuoka and
+ *     Ashida (1999), SEG Technical Program Expanded Abstracts 1999,
+ *     1402-1405, doi:10.1190/1.1820777.
  */
 #include <limits.h>
 #include <math.h>
@@ -34,40 +38,22 @@
 #include "tools.h"
 #include "fa_core.h"
 #include "fa_paths.h"
+#include "fa_picks.h"
 #include "fa_surf.h"
 
 #define PROG  "fbtime"
 #define SPEC  "docs/specs/first-arrival-tomography-v1.md sect. 2"
 #define SPEC3 "docs/specs/first-arrival-tomography-v1.md sect. 3"
 #define SPEC4 "docs/specs/first-arrival-tomography-v1.md sect. 4"
+#define SPEC6 "docs/specs/first-arrival-tomography-v1.md sect. 6"
 #define SPEC9 "docs/specs/first-arrival-tomography-v1.md sect. 9"
 #define SPEC10 "docs/specs/first-arrival-tomography-v1.md sect. 10"
-#define EDGE  1e-9      /* [spacings] the slack of a station on an edge or the surface */
+#define EDGE  1e-9      /* [spacings] the slack of a station on the grid's first row */
 
 /* a station: its position along the line and its depth */
 typedef struct {
     double x, z;
 } stn;
-
-/* a row's source, for the sort that finds the distinct ones */
-typedef struct {
-    double  x, z;
-    int64_t row;
-} skey;
-
-/* by position, then depth, then row, so each source's first row leads
- * its run whatever qsort does with ties. */
-static int by_source(const void *pa, const void *pb)
-{
-    const skey *a = pa;
-    const skey *b = pb;
-
-    if (a->x < b->x) return -1;
-    if (a->x > b->x) return 1;
-    if (a->z < b->z) return -1;
-    if (a->z > b->z) return 1;
-    return (a->row > b->row) - (a->row < b->row);
-}
 
 /* every sample of the grid as doubles, whatever real type it holds:
  * null with the refusal printed otherwise. */
@@ -120,47 +106,41 @@ static double *slurp_grid(gb_file *f, int64_t *n)
 static int place(const fa_grid *g, const fa_surf *sf, const char *who, int64_t row,
                  double x, double el, stn *s)
 {
-    double u  = (x - g->ox) / g->dx, zs, z;
+    double zx, z = 0.0;
     double zb = g->oz + (double)(g->nz - 1) * g->dz;
 
-    if (!(u >= -EDGE && u <= (double)(g->nx - 1) + EDGE)) {
+    switch (fa_place(g, sf, x, el, 0.0, &z, &zx)) {
+    case FA_PLACE_OK:
+        /* a surface above the grid's first row holds no time there (sect. 9) */
+        if (z < g->oz - EDGE * g->dz) {
+            fprintf(stderr, "%s: the %s of row %lld, at x = %g m and elevation %g m, lies above "
+                    "the grid's first row, at elevation %g m (%s)\n", PROG, who,
+                    (long long)(row + 1), x, -z + 0.0, -g->oz + 0.0, SPEC9);
+            return 1;
+        }
+        s->x = x;
+        s->z = z;
+        return 0;
+    case FA_PLACE_OFF:
         fprintf(stderr, "%s: the %s of row %lld, at x = %g m, lies outside the grid's x range, "
                 "%g to %g m (%s)\n", PROG, who, (long long)(row + 1), x, g->ox,
                 g->ox + (double)(g->nx - 1) * g->dx, SPEC);
         return 1;
-    }
-    zs = fa_surface(g, sf, x);
-    if (isnan(zs)) {
+    case FA_PLACE_NOSURF:
         fprintf(stderr, "%s: the %s of row %lld, at x = %g m, has no ground in its column "
                 "(%s)\n", PROG, who, (long long)(row + 1), x, SPEC);
         return 1;
-    }
-    s->x = x;
-    s->z = zs;
-    z    = isnan(el) ? zs : -el;
-    if (z < zs - EDGE * g->dz) {
+    case FA_PLACE_AIR:
         fprintf(stderr, "%s: the %s of row %lld, at x = %g m and elevation %g m, is in the air: "
                 "the surface there is at elevation %g m (%s)\n", PROG, who,
-                (long long)(row + 1), x, el, -zs + 0.0, SPEC);
+                (long long)(row + 1), x, el, -zx + 0.0, SPEC);
         return 1;
-    }
-
-    /* a surface above the grid's first row holds no time there (sect. 9) */
-    if (z < g->oz - EDGE * g->dz) {
-        fprintf(stderr, "%s: the %s of row %lld, at x = %g m and elevation %g m, lies above the "
-                "grid's first row, at elevation %g m (%s)\n", PROG, who, (long long)(row + 1),
-                x, -z + 0.0, -g->oz + 0.0, SPEC9);
-        return 1;
-    }
-    if (isnan(el)) return 0;
-    if (z > zb + EDGE * g->dz) {
+    default:
         fprintf(stderr, "%s: the %s of row %lld, at x = %g m and elevation %g m, lies below the "
                 "grid's last row, at elevation %g m (%s)\n", PROG, who, (long long)(row + 1),
                 x, el, -zb + 0.0, SPEC);
         return 1;
     }
-    s->z = z;
-    return 0;
 }
 
 /* the model's top_elevation key on a grid output, when the model has one */
@@ -238,12 +218,13 @@ int gb_tool_fbtime(int argc, char **argv)
     double        *cov = NULL;
     double        *tri = NULL;
     double        *wts = NULL, *gbuf = NULL, *gtot = NULL, *grx = NULL, *grz = NULL, *gwt = NULL;
-    double        *zs  = NULL, *px = NULL, *pe = NULL;
+    double        *rf  = NULL, *ux = NULL, *uz = NULL, *zs = NULL, *px = NULL, *pe = NULL;
     unsigned char *gnd = NULL, *rfail = NULL;
-    int64_t       *top = NULL, *gid = NULL, *map = NULL, *srow = NULL;
+    int64_t       *top = NULL, *map = NULL, *srow = NULL;
     int64_t       *beg = NULL, *list = NULL, *src = NULL, *toff = NULL, *tcnt = NULL;
+    int64_t       *uid = NULL, *kr = NULL, *ks = NULL, *rrow = NULL;
     stn           *st  = NULL, *sp = NULL;
-    skey          *key = NULL;
+    double        *kx  = NULL, *kz = NULL;
     fa_work      **ws  = NULL;
     fa_pwork     **pws = NULL;
     fa_row        *rows = NULL;
@@ -251,10 +232,10 @@ int gb_tool_fbtime(int argc, char **argv)
     const char    *ppath, *fpath = NULL, *cpath = NULL, *rpath = NULL, *gpath = NULL, *wpath;
     const char    *spath, *solver;
     const char    *bsec = NULL;
-    double         r0, air, mem, topel = 0.0;
+    double         r0, air, fresnel, mem, topel = 0.0;
     int            hastop = 0, paths, star;
-    int64_t        nv, nt, n1, np = 0, n = 0, nsrc = 0, ng = 0, nchunk, c0, i, j, k;
-    int64_t        ntri = 0, tcap = 0, nfail = 0, nw = 0, nsp = 0;
+    int64_t        nv, nt, n1, np = 0, n = 0, nsrc = 0, ng = 0, nchunk, c0, i, k;
+    int64_t        ntri = 0, tcap = 0, nfail = 0, nw = 0, nrs = 0, nsp = 0;
     fa_line        ln;
     fa_surf        sf;
     fa_edgetab     et;
@@ -286,17 +267,18 @@ int gb_tool_fbtime(int argc, char **argv)
         return rc;
     }
 
-    order  = gbcli_int(&a, "order", 2);
-    r0     = gbcli_float(&a, "r0", 6.0);
-    air    = gbcli_float(&a, "air", 0.0);
-    ppath  = gbcli_str(&a, "picks", NULL);
-    spath  = gbcli_str(&a, "surface", NULL);
-    solver = gbcli_str(&a, "solver", "march");
-    star   = gbcli_int(&a, "star", 5);
-    mem    = gbcli_float(&a, "mem", 2000.0);
-    paths  = strcmp(solver, "paths") == 0;
+    order   = gbcli_int(&a, "order", 2);
+    r0      = gbcli_float(&a, "r0", 6.0);
+    air     = gbcli_float(&a, "air", 0.0);
+    fresnel = gbcli_float(&a, "fresnel", 0.0);
+    ppath   = gbcli_str(&a, "picks", NULL);
+    spath   = gbcli_str(&a, "surface", NULL);
+    solver  = gbcli_str(&a, "solver", "march");
+    star    = gbcli_int(&a, "star", 5);
+    mem     = gbcli_float(&a, "mem", 2000.0);
+    paths   = strcmp(solver, "paths") == 0;
     if (ppath == NULL) {
-        fprintf(stderr, "%s: picks= must be given, the pick table of n1 = 4, 6 or 7 (%s)\n",
+        fprintf(stderr, "%s: picks= must be given, the pick table of n1 = 3, 4, 6 or 7 (%s)\n",
                 PROG, SPEC);
         gbcli_free(&a);
         return 1;
@@ -314,8 +296,9 @@ int gb_tool_fbtime(int argc, char **argv)
     }
 
     /* the solver: fast marching, or shortest paths, which have neither
-     * the march's stencil and start nor its adjoint (sect. 10); the
-     * registry refuses a solver= of another name */
+     * the march's stencil and start, nor its adjoint, nor the Fresnel
+     * volumes of its rays (sect. 10); the registry refuses a solver= of
+     * another name */
     {
         const char *why = NULL;
 
@@ -331,6 +314,8 @@ int gb_tool_fbtime(int argc, char **argv)
             why = "gradout= is the adjoint of the march; give solver=march";
         else if (paths && gbcli_has(&a, "wts"))
             why = "wts= weights gradout=, the adjoint of the march; give solver=march";
+        else if (paths && gbcli_has(&a, "fresnel"))
+            why = "fresnel= widens the march's rays; give solver=march";
         if (why != NULL) {
             fprintf(stderr, "%s: %s (%s)\n", PROG, why, SPEC10);
             gbcli_free(&a);
@@ -349,6 +334,18 @@ int gb_tool_fbtime(int argc, char **argv)
     if (wpath != NULL && gpath == NULL) {
         fprintf(stderr, "%s: wts= weights the picks of gradout=, which must be given too (%s)\n",
                 PROG, SPEC4);
+        gbcli_free(&a);
+        return 1;
+    }
+    if (!(fresnel >= 0.0) || !isfinite(fresnel)) {
+        fprintf(stderr, "%s: fresnel= is 0, the thin rays, or a frequency above zero in Hz (%s)\n",
+                PROG, SPEC6);
+        gbcli_free(&a);
+        return 1;
+    }
+    if (fresnel > 0.0 && !trace) {
+        fprintf(stderr, "%s: fresnel= widens the rows of covout= and frechetout=, one of which "
+                "must be given too (%s)\n", PROG, SPEC6);
         gbcli_free(&a);
         return 1;
     }
@@ -420,42 +417,41 @@ int gb_tool_fbtime(int argc, char **argv)
     /* the picks, and each row's source and receiver in the grid */
     pf = gb_open_read(ppath, &e);
     if (pf == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
-    n1 = gb_axis_get(pf, 1).n;
-    if (n1 != 4 && n1 != 6 && n1 != 7) {
-        fprintf(stderr, "%s: the picks are n1 = 4 (xs, xr, distance, time), 6 (xs, es, xr, er, "
-                "distance, time) or 7 (the same and the time's uncertainty), not n1 = %lld "
-                "(%s)\n", PROG, (long long)n1, SPEC);
+    n1   = gb_axis_get(pf, 1).n;
+    tcol = fa_pick_tcol(n1);
+    if (tcol < 0) {
+        fprintf(stderr, "%s: the picks are n1 = 3 (xs, xr, time), 4 (xs, xr, distance, time), 6 "
+                "(xs, es, xr, er, distance, time) or 7 (the same and the time's uncertainty), not "
+                "n1 = %lld (%s)\n", PROG, (long long)n1, SPEC);
         rc = 1;
         goto done;
     }
     dbl  = act_is_double(pf);
-    tcol = n1 == 4 ? 3 : 5;
     tab  = act_slurp(pf, PROG, "picks=", &nt);
     if (tab == NULL) { rc = 1; goto done; }
     np   = nt / n1;
     st   = malloc((size_t)(np > 0 ? 2 * np : 1) * sizeof *st);
-    key  = malloc((size_t)(np > 0 ? np : 1) * sizeof *key);
-    gid  = malloc((size_t)(np > 0 ? np : 1) * sizeof *gid);
+    kx   = malloc((size_t)(np > 0 ? np : 1) * sizeof *kx);
+    kz   = malloc((size_t)(np > 0 ? np : 1) * sizeof *kz);
     map  = malloc((size_t)(np > 0 ? np : 1) * sizeof *map);
     src  = malloc((size_t)(np > 0 ? np : 1) * sizeof *src);
     list = malloc((size_t)(np > 0 ? np : 1) * sizeof *list);
-    if (st == NULL || key == NULL || gid == NULL || map == NULL || src == NULL || list == NULL) {
+    if (st == NULL || kx == NULL || kz == NULL || map == NULL || src == NULL || list == NULL) {
         fprintf(stderr, "%s: out of memory\n", PROG);
         rc = 1;
         goto done;
     }
     for (i = 0; i < np; i++) {
-        const double *r  = tab + i * n1;
-        double        es = n1 == 4 ? NAN : r[1], er = n1 == 4 ? NAN : r[3];
+        fa_pick pk;
 
-        if (place(&g, &sf, "source", i, r[0], es, &st[2 * i]) != 0 ||
-            place(&g, &sf, "receiver", i, n1 == 4 ? r[1] : r[2], er, &st[2 * i + 1]) != 0) {
+        fa_pick_get(tab + i * n1, n1, &pk);
+        if (place(&g, &sf, "source", i, pk.xs, pk.es, &st[2 * i]) != 0 ||
+            place(&g, &sf, "receiver", i, pk.xr, pk.er, &st[2 * i + 1]) != 0) {
             rc = 1;
             goto done;
         }
-        key[i].x   = st[2 * i].x;
-        key[i].z   = st[2 * i].z;
-        key[i].row = i;
+        kx[i] = st[2 * i].x;
+        kz[i] = st[2 * i].z;
     }
 
     /* the picks' weights for gradout=, one per pick in row order */
@@ -477,18 +473,12 @@ int gb_tool_fbtime(int argc, char **argv)
             }
     }
 
-    /* the distinct sources, numbered in the order they first appear:
-     * runs of the sort, each named by its first row, then renumbered
-     * by a pass over the rows */
-    qsort(key, (size_t)np, sizeof *key, by_source);
-    for (i = 0, k = 0; i < np; i = j, k++) {
-        for (j = i + 1; j < np && key[j].x == key[i].x && key[j].z == key[i].z; j++) {}
-        for (; i < j; i++) gid[key[i].row] = k;
-        map[k] = -1;
-    }
-    for (i = 0; i < np; i++) {
-        if (map[gid[i]] < 0) map[gid[i]] = nsrc++;
-        src[i] = map[gid[i]];
+    /* the distinct sources, numbered in the order they first appear */
+    nsrc = fa_sources(kx, kz, np, src);
+    if (nsrc < 0) {
+        fprintf(stderr, "%s: out of memory\n", PROG);
+        rc = 1;
+        goto done;
     }
     sp   = malloc((size_t)(nsrc > 0 ? nsrc : 1) * sizeof *sp);
     srow = malloc((size_t)(nsrc > 0 ? nsrc : 1) * sizeof *srow);
@@ -506,6 +496,45 @@ int gb_tool_fbtime(int argc, char **argv)
     for (k = 0; k < nsrc; k++) beg[k + 1] += beg[k];
     for (k = 0; k < nsrc; k++) map[k] = beg[k];
     for (i = 0; i < np; i++) list[map[src[i]]++] = i;
+
+    /* with fresnel=, the distinct receivers, numbered in the order they
+     * first appear (kr[i] row i's), each source's among them or -1
+     * (ks), and a row of each for its refusal (rrow): the receivers
+     * and then the sources numbered together, so a source on a
+     * receiver's station takes its number (sect. 6) */
+    if (fresnel > 0.0) {
+        int64_t nu = np + nsrc;
+
+        ux   = malloc((size_t)(nu > 0 ? nu : 1) * sizeof *ux);
+        uz   = malloc((size_t)(nu > 0 ? nu : 1) * sizeof *uz);
+        uid  = malloc((size_t)(nu > 0 ? nu : 1) * sizeof *uid);
+        ks   = malloc((size_t)(nsrc > 0 ? nsrc : 1) * sizeof *ks);
+        kr   = malloc((size_t)(np > 0 ? np : 1) * sizeof *kr);
+        rrow = malloc((size_t)(np > 0 ? np : 1) * sizeof *rrow);
+        if (ux == NULL || uz == NULL || uid == NULL || ks == NULL || kr == NULL || rrow == NULL) {
+            fprintf(stderr, "%s: out of memory\n", PROG);
+            rc = 1;
+            goto done;
+        }
+        for (i = 0; i < np; i++) {
+            ux[i] = st[2 * i + 1].x;
+            uz[i] = st[2 * i + 1].z;
+        }
+        for (k = 0; k < nsrc; k++) {
+            ux[np + k] = sp[k].x;
+            uz[np + k] = sp[k].z;
+        }
+        if (fa_sources(ux, uz, nu, uid) < 0) {
+            fprintf(stderr, "%s: out of memory\n", PROG);
+            rc = 1;
+            goto done;
+        }
+        for (i = 0; i < np; i++) {
+            kr[i] = uid[i];
+            if (kr[i] == nrs) rrow[nrs++] = i;
+        }
+        for (k = 0; k < nsrc; k++) ks[k] = uid[np + k] < nrs ? uid[np + k] : -1;
+    }
 
     /* gradout='s receivers and weights in the order of the lists, so a
      * source's run of them is beg[s] on */
@@ -593,6 +622,13 @@ int gb_tool_fbtime(int argc, char **argv)
             goto done;
         }
     }
+    if (fresnel > 0.0 &&
+        (rf = malloc((size_t)(nrs > 0 ? nrs : 1) * (size_t)n * sizeof *rf)) == NULL) {
+        fprintf(stderr, "%s: out of memory for the fields of %lld receivers (%s)\n", PROG,
+                (long long)nrs, SPEC6);
+        rc = 1;
+        goto done;
+    }
 
     /* the outputs open before the work, so a refusal there costs none */
     out = gbcli_open_output(&a, 1, &e);
@@ -660,6 +696,44 @@ int gb_tool_fbtime(int argc, char **argv)
         goto done;
     }
 
+    /* with fresnel=, every receiver's field first, in parallel, each
+     * into its own place in rf; the first that fails is named */
+    if (rf != NULL) {
+        int64_t q, bad = -1;
+
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic, 1) num_threads(nthr)
+#endif
+        for (q = 0; q < nrs; q++) {
+            gb_error es;
+            int      th = 0;
+            stn      r  = st[2 * rrow[q] + 1];
+
+#ifdef _OPENMP
+            th = omp_get_thread_num();
+#endif
+            gb_error_clear(&es);
+            if (fa_march(&g, slo, gnd, &sf, r.x, r.z, order, r0, ws[th],
+                         rf + (size_t)q * (size_t)n, &es) != 0) {
+#ifdef _OPENMP
+#pragma omp critical
+#endif
+                {
+                    if (bad < 0 || q < bad) {
+                        bad  = q;
+                        ebad = es;
+                    }
+                }
+            }
+        }
+        if (bad >= 0) {
+            fprintf(stderr, "%s: the receiver of row %lld: %s (%s)\n", PROG,
+                    (long long)(rrow[bad] + 1), gb_error_msg(&ebad), SPEC6);
+            rc = 1;
+            goto done;
+        }
+    }
+
     /* the sources in parallel, each chunk's fields written in order;
      * the first source that fails of the first chunk that holds one is
      * named, the same at any thread count. with covout= or frechetout=
@@ -686,9 +760,16 @@ int gb_tool_fbtime(int argc, char **argv)
 #endif
             t = fld + (size_t)(fpath != NULL ? s - c0 : th) * (size_t)n;
             gb_error_clear(&es);
+
+            /* the paths' times, or with the march a source on a
+             * receiver's station takes its field, marched once, unless
+             * gradout= needs the march itself */
             if (paths) {
                 fail = fa_paths(&g, &et, sp[s].x, sp[s].z, pws[th], t, &es) != 0;
                 sec  = SPEC10;
+            } else if (rf != NULL && ks[s] >= 0 && gpath == NULL) {
+                memcpy(t, rf + (size_t)ks[s] * (size_t)n, (size_t)n * sizeof *t);
+                fail = 0;
             } else {
                 fail = fa_march(&g, slo, gnd, &sf, sp[s].x, sp[s].z, order, r0, ws[th], t,
                                 &es) != 0;
@@ -707,6 +788,13 @@ int gb_tool_fbtime(int argc, char **argv)
                 if (trace &&
                     fa_ray(&g, t, gnd, &sf, rx, rz, sp[s].x, sp[s].z, r0, &rows[p], &es) != 0)
                     fail = 1;
+                if (!fail && rf != NULL &&
+                    fa_fresnel_row(&g, t, rf + (size_t)kr[row] * (size_t)n, gnd, sp[s].x, sp[s].z,
+                                   st[2 * row + 1].x, st[2 * row + 1].z, tab[row * n1 + tcol],
+                                   fresnel, rows[p].len, &rows[p], &es) != 0) {
+                    fail = 1;
+                    sec  = SPEC6;
+                }
             }
             if (!fail && gpath != NULL) {
                 double *gs = gbuf + (size_t)(s - c0) * (size_t)n;
@@ -802,6 +890,10 @@ int gb_tool_fbtime(int argc, char **argv)
     if (rc == 0 && trace)
         fprintf(stderr, "%s: %lld of %lld rays failed and were replaced by the straight segment "
                 "from receiver to source (%s)\n", PROG, (long long)nfail, (long long)np, SPEC3);
+    if (rc == 0 && rf != NULL)
+        fprintf(stderr, "%s: the rows widened to their Fresnel volumes at %g Hz, from the fields "
+                "of %lld receiver station%s (%s)\n", PROG, fresnel, (long long)nrs,
+                nrs == 1 ? "" : "s", SPEC6);
 
 done:
     if (ws != NULL)
@@ -819,7 +911,6 @@ done:
     free(zs);
     free(px);
     free(pe);
-    free(gid);
     free(map);
     free(srow);
     free(beg);
@@ -827,7 +918,8 @@ done:
     free(src);
     free(st);
     free(sp);
-    free(key);
+    free(kx);
+    free(kz);
     if (rows != NULL)
         for (i = 0; i < np; i++) fa_row_free(&rows[i]);
     free(rows);
@@ -842,6 +934,13 @@ done:
     free(grx);
     free(grz);
     free(gwt);
+    free(rf);
+    free(ux);
+    free(uz);
+    free(uid);
+    free(kr);
+    free(ks);
+    free(rrow);
     gb_close(in, &e);
     gb_close(pf, &e);
     if (rc != 0) {
